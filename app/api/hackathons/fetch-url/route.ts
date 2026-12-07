@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { requireUserId } from '@/lib/auth/require';
+import { safeFetchText } from '@/lib/net/safeFetch';
 import { parse } from 'node-html-parser';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +18,8 @@ function detectPlatform(hostname: string): string {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const url = req.nextUrl.searchParams.get('url');
   if (!url) return NextResponse.json({ error: 'URL required' }, { status: 400 });
@@ -32,23 +32,17 @@ export async function GET(req: NextRequest) {
   const platform = detectPlatform(parsed.hostname);
 
   try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.5',
-      },
-      signal: AbortSignal.timeout(12000),
-    });
+    // Accepted risk: DNS-rebinding TOCTOU between safeFetchText's lookup and connect (single-user app).
+    const res = await safeFetchText(url);
 
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       return NextResponse.json(
         { error: `Could not fetch page (HTTP ${res.status})`, platform },
         { status: 422 },
       );
     }
 
-    const html = await res.text();
+    const html = res.text;
     const root = parse(html);
 
     const getMeta = (prop: string) =>
@@ -99,6 +93,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ title, description, image_url, organizer, start_date, end_date, location, platform });
   } catch (err) {
+    // SafeFetchError and DNS errors (ENOTFOUND etc.) are all reported as 422.
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to fetch', platform },
       { status: 422 },
