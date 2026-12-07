@@ -15,7 +15,7 @@ Next.js 16.2 (App Router, TypeScript), Neon Postgres + Drizzle (neon-http), Auth
 ## Setup
 
 1. Create a Neon project (`neon init` or the Neon console). Make a separate Neon branch for tests.
-2. Copy `.env.example` to `.env.local` and fill in the values (never commit it).
+2. Copy `.env.example` to `.env.local` and fill in the values (never commit it). `DATABASE_URL_UNPOOLED` (direct, non-pooled connection string) is required: `db:migrate` reads only that.
 3. `npm ci`
 4. `npm run db:migrate`
 5. `npm run dev`
@@ -31,7 +31,7 @@ Integration tests (`*.int.test.ts`) need `TEST_DATABASE_URL` pointing at a separ
 | `npm test` | vitest run |
 | `npm run lint` | ESLint |
 | `npm run db:generate` | Generate a Drizzle migration from schema changes |
-| `npm run db:migrate` | Apply migrations to `DATABASE_URL_UNPOOLED` / `DATABASE_URL` |
+| `npm run db:migrate` | Apply migrations (uses `DATABASE_URL_UNPOOLED` only, see `drizzle.config.ts`) |
 | `npm run capture-fixtures` | Refresh scraper HTML/JSON fixtures |
 
 ## Cron and health

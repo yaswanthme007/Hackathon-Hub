@@ -4,18 +4,18 @@
 Personal hackathon tracker: listings, problem-statement analysis, past winners, application updates and reminders.
 
 ## Done
+- 2026-12-07: UI rewired to new API, Supabase removed; build/tsc pass; 158 tests.
 - 2026-12-07: Phase 0 backend base on branch phase0-backend: Neon+Drizzle schema, 4 scrapers, scrape job (change detection + heartbeat), Auth.js allowlist, /api/listings + legacy /api/hackathons, pipeline API /api/me/*, SSRF-safe fetch-url, cron + health.
 - 2026-12-07: Docs: README, docs/ops/deploy-checklist.md, .env.example.
-- 2026-12-07: Neon linked (project purple-haze-80311190, branch production, Singapore); backend spec v2 approved.
+- 2026-12-07: Neon linked (branch production, Singapore); backend spec v2 approved.
 
 ## In progress
-- UI rewire to new API (Task 11) in a separate worktree; final whole-branch review pending.
+- Final whole-branch review.
 
 ## Next
-1. Final whole-branch review.
-2. Merge phase0-backend to master (owner).
-3. Deploy per docs/ops/deploy-checklist.md.
-4. Write phase 1 plan (rounds + reminders; Vercel Schedules hourly tick).
+1. Merge phase0-backend to master (owner).
+2. Deploy per docs/ops/deploy-checklist.md.
+3. Write phase 1 plan (rounds + reminders; Vercel Schedules hourly tick).
 
 ## Blockers
 - Google OAuth client credentials (AUTH_GOOGLE_ID/SECRET) not created.

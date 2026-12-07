@@ -24,7 +24,7 @@ Run `npm run db:migrate` locally with `.env.local` pointing at the production Ne
 Deploy from `master`. `vercel.json` registers the daily cron (00:30 UTC / 06:00 IST).
 
 ## 5. First scrape
-Trigger manually via the admin page, or:
+Trigger manually from `/admin/scrape` on the deployed site (it POSTs `/api/cron/scrape`; type your `CRON_SECRET` as the Bearer token), or:
 `curl -X POST https://<vercel-domain>/api/cron/scrape -H "Authorization: Bearer $CRON_SECRET"`
 
 ## 6. Monitoring
