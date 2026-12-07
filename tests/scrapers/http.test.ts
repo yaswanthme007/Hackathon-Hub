@@ -62,4 +62,19 @@ describe('polite http', () => {
     await sleep(30);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(25);
   });
+
+  it('never lets caller headers override the User-Agent (any casing)', async () => {
+    const seen: (string | undefined)[] = [];
+    const srv = await serve((req, res) => {
+      seen.push(req.headers['user-agent']);
+      req.resume();
+      req.on('end', () => { res.setHeader('content-type', 'application/json'); res.end('{}'); });
+    });
+    try {
+      await politeGet(srv.url, { headers: { 'user-agent': 'Mozilla/5.0 evil' } });
+      await politeGet(srv.url, { headers: { 'User-Agent': 'Mozilla/5.0 evil', 'USER-AGENT': 'x' } });
+      await politePost(srv.url, {}, { headers: { 'uSeR-aGeNt': 'Mozilla/5.0 evil' } });
+      expect(seen).toEqual([SCRAPER_UA, SCRAPER_UA, SCRAPER_UA]);
+    } finally { await srv.close(); }
+  });
 });
