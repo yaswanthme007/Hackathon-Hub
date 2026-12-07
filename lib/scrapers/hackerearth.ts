@@ -1,6 +1,6 @@
 import type { ListingInput } from '@/lib/listings/types';
 import { politeGet } from './http';
-import { isRecord, safeUrl, str, stripHtml, toDate } from './util';
+import { dedupeByExternalId, isRecord, safeUrl, str, stripHtml, toDate } from './util';
 
 const BASE = 'https://www.hackerearth.com';
 
@@ -14,7 +14,8 @@ export function normalizeHackerEarth(raw: unknown): ListingInput[] {
     if (!title || !rawUrl) continue;
     const url = safeUrl(rawUrl.startsWith('http') ? rawUrl : `${BASE}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`);
     if (!url) continue;
-    const externalId = url.split('/').pop() || url;
+    // Full path (e.g. challenges/hackathon/<slug>): the last segment alone can collide across event types.
+    const externalId = new URL(url).pathname.replace(/^\/+|\/+$/g, '') || url;
 
     out.push({
       source: 'hackerearth',
@@ -42,5 +43,5 @@ export function normalizeHackerEarth(raw: unknown): ListingInput[] {
 
 export async function fetchHackerEarth(): Promise<ListingInput[]> {
   const data = await politeGet<unknown>(`${BASE}/chrome-extension/events/`);
-  return normalizeHackerEarth(data);
+  return dedupeByExternalId(normalizeHackerEarth(data));
 }

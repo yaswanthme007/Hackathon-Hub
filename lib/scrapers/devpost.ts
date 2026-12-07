@@ -1,10 +1,22 @@
 import type { ListingInput } from '@/lib/listings/types';
 import { politeGet, sleep } from './http';
-import { isRecord, num, safeUrl, str, stringList, stripHtml } from './util';
+import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml } from './util';
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function parsePart(p: string): { m: number; d: number; y: number | null } | null {
+  const x = p.trim().match(/^([A-Za-z]{3,})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
+  if (!x) return null;
+  const m = MONTHS.indexOf(x[1].slice(0, 3).toLowerCase());
+  const d = parseInt(x[2], 10);
+  if (m < 0 || d < 1 || d > 31) return null;
+  return { m, d, y: x[3] ? parseInt(x[3], 10) : null };
+}
 
 /**
  * Devpost gives a human range like "Nov 14 - Dec 15, 2025", "Dec 05 - 26, 2026"
- * or "Dec 02, 2025 - Feb 10, 2026".
+ * or "Dec 02, 2025 - Feb 10, 2026". Dates are interpreted as UTC midnight so the
+ * result does not depend on the server's timezone.
  */
 export function parseDevpostDates(raw: string | null | undefined): { start: Date | null; end: Date | null } {
   const none = { start: null, end: null };
@@ -12,28 +24,30 @@ export function parseDevpostDates(raw: string | null | undefined): { start: Date
   const parts = raw.split(/\s+-\s+/);
   if (parts.length !== 2) return none;
 
-  let left = parts[0].trim();
   let right = parts[1].trim();
   // "Dec 05 - 26, 2026": right side lacks a month, borrow it from the left.
   if (/^\d/.test(right)) {
-    const month = left.match(/^[A-Za-z]+/)?.[0];
+    const month = parts[0].trim().match(/^[A-Za-z]+/)?.[0];
     if (month) right = `${month} ${right}`;
   }
-  const rightYear = right.match(/\b(20\d{2})\b/)?.[1];
-  if (rightYear && !/\b20\d{2}\b/.test(left)) left = `${left}, ${rightYear}`;
-
-  let start = Date.parse(left);
-  const end = Date.parse(right);
-  // Year-crossing range ("Dec 28 - Jan 05, 2027"): start belongs to the previous year.
-  if (!Number.isNaN(start) && !Number.isNaN(end) && start > end) {
-    const back = new Date(start);
-    back.setFullYear(back.getFullYear() - 1);
-    start = back.getTime();
-  }
-  return {
-    start: Number.isNaN(start) ? null : new Date(start),
-    end: Number.isNaN(end) ? null : new Date(end),
+  const l = parsePart(parts[0]);
+  const r = parsePart(right);
+  const rightYear = r?.y ?? null;
+  const toDate = (v: { m: number; d: number }, y: number) => {
+    const t = new Date(Date.UTC(y, v.m, v.d));
+    return t.getUTCMonth() === v.m ? t : null; // rejects e.g. Feb 31
   };
+  const end = r && rightYear !== null ? toDate(r, rightYear) : null;
+  let start: Date | null = null;
+  if (l) {
+    const y = l.y ?? rightYear;
+    start = y !== null ? toDate(l, y) : null;
+    // Year-crossing range ("Dec 28 - Jan 05, 2027"): start belongs to the previous year.
+    if (start && end && l.y === null && start.getTime() > end.getTime()) {
+      start = toDate(l, y! - 1);
+    }
+  }
+  return { start, end };
 }
 
 export function normalizeDevpost(raw: unknown): ListingInput[] {
@@ -85,7 +99,7 @@ export async function fetchDevpost(): Promise<ListingInput[]> {
     const items = normalizeDevpost(data);
     if (items.length === 0) break;
     all.push(...items);
-    if (page < 3) await sleep(600);
+    if (page < 3) await sleep(PAGE_DELAY_MS);
   }
-  return all;
+  return dedupeByExternalId(all);
 }

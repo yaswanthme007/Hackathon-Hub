@@ -60,3 +60,12 @@ export function stringList(v: unknown): string[] {
   }
   return out;
 }
+
+/** Minimum polite delay between paged requests to one host. */
+export const PAGE_DELAY_MS = 750;
+
+/** Keep the first listing per externalId (a duplicate in one upsert batch breaks ON CONFLICT). */
+export function dedupeByExternalId<T extends { externalId: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((i) => (seen.has(i.externalId) ? false : (seen.add(i.externalId), true)));
+}

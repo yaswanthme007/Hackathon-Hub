@@ -11,7 +11,7 @@ describe('normalizeHackerEarth', () => {
   });
   it('url absolute; externalId stable and non-empty', () => {
     expect(items[0].url).toBe('https://www.hackerearth.com/challenges/hackathon/contextcon-remember-everything');
-    expect(items[0].externalId).toBe('contextcon-remember-everything');
+    expect(items[0].externalId).toBe('challenges/hackathon/contextcon-remember-everything');
   });
   it('dates from start_tz/end_tz', () => {
     expect(items[0].startsAt?.toISOString()).toBe('2026-11-07T13:30:00.000Z');
@@ -29,6 +29,13 @@ describe('normalizeHackerEarth', () => {
     const out = normalizeHackerEarth({ response: [{ title: 'T', url: '/challenges/hackathon/foo/', description: '<b>x</b>' }] });
     expect(out[0].url).toBe('https://www.hackerearth.com/challenges/hackathon/foo');
     expect(out[0].description).toBe('x');
+  });
+  it('externalId does not collide across event types with the same slug', () => {
+    const out = normalizeHackerEarth({ response: [
+      { title: 'A', url: 'https://www.hackerearth.com/challenges/hackathon/foo/' },
+      { title: 'B', url: 'https://www.hackerearth.com/challenges/competitive/foo/' },
+    ] });
+    expect(new Set(out.map((i) => i.externalId)).size).toBe(2);
   });
   it('is safe on garbage', () => {
     for (const g of GARBAGE) expect(normalizeHackerEarth(g)).toEqual([]);

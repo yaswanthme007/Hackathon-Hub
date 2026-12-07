@@ -1,6 +1,6 @@
 import type { ListingInput } from '@/lib/listings/types';
 import { politePost, sleep } from './http';
-import { isRecord, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
+import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
 
 const PAGE = 50;
 const MAX = 300;
@@ -55,7 +55,7 @@ export async function fetchDevfolio(): Promise<ListingInput[]> {
     const hits = isRecord(data) && isRecord(data.hits) && Array.isArray(data.hits.hits) ? data.hits.hits.length : 0;
     all.push(...normalizeDevfolio(data));
     if (hits < PAGE) break;
-    await sleep(600);
+    if (from + PAGE < MAX) await sleep(PAGE_DELAY_MS);
   }
-  return all;
+  return dedupeByExternalId(all);
 }
