@@ -1,42 +1,16 @@
-import axios from 'axios';
-import { supabaseAdmin } from '../supabase';
+import type { ListingInput, Mode } from '@/lib/listings/types';
+import { politePost } from './http';
+import { isRecord, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
 
-interface UnstopCompetition {
-  uid: string;
-  title: string;
-  short_description: string;
-  cover_image: string;
-  organisation_title: string;
-  prizes: string;
-  registrations_count: number;
-  application_deadline: string;
-  start_date: string;
-  end_date: string;
-  is_online: boolean;
-  type: string; // 'offline', 'online', 'hybrid'
-  city: string;
-  country: string;
-  tags: Array<{ name: string }>;
-  slug: string;
-}
+const ENDPOINT = 'https://unstop.com/api/public/opportunity/search-result';
 
-const HEADERS = {
-  'Content-Type': 'application/json',
-  Accept: 'application/json',
-  'User-Agent': 'Mozilla/5.0 (compatible; HackathonHub/1.0)',
-  Referer: 'https://unstop.com/hackathons',
-  Origin: 'https://unstop.com',
-};
-
-function extractList(data: unknown): UnstopCompetition[] {
-  if (Array.isArray(data)) return data;
-  if (data && typeof data === 'object') {
-    const d = data as Record<string, unknown>;
-    // Try common Unstop response shapes
+export function extractList(data: unknown): Record<string, unknown>[] {
+  if (Array.isArray(data)) return data.filter(isRecord);
+  if (isRecord(data)) {
     for (const key of ['data', 'results', 'opportunities', 'hackathons', 'competitions']) {
-      const val = d[key];
-      if (Array.isArray(val) && val.length > 0) return val;
-      if (val && typeof val === 'object') {
+      const val = data[key];
+      if (Array.isArray(val) && val.length > 0) return val.filter(isRecord);
+      if (isRecord(val)) {
         const inner = extractList(val);
         if (inner.length > 0) return inner;
       }
@@ -45,76 +19,72 @@ function extractList(data: unknown): UnstopCompetition[] {
   return [];
 }
 
-export async function scrapeUnstop(): Promise<{ success: boolean; count?: number; error?: string }> {
+function unstopUrl(c: Record<string, unknown>, id: string): string | null {
+  const given = str(c.public_url) ?? str(c.seo_url);
+  if (given) {
+    return safeUrl(/^https?:\/\//i.test(given) ? given : `https://unstop.com/${given.replace(/^\/+/, '')}`);
+  }
+  return safeUrl(`https://unstop.com/hackathons/${str(c.slug) ?? id}`);
+}
+
+export function normalizeUnstop(raw: unknown): ListingInput[] {
+  const out: ListingInput[] = [];
+  for (const c of extractList(raw)) {
+    const title = str(c.title);
+    const id = str(c.id) ?? str(c.uid);
+    if (!title || !id) continue;
+    const url = unstopUrl(c, id);
+    if (!url) continue;
+
+    let mode: Mode = 'online';
+    if (c.type === 'offline' || c.type === 'in-person') mode = 'offline';
+    else if (c.type === 'hybrid') mode = 'hybrid';
+    else if (c.is_online === false) mode = 'offline';
+
+    const city = str(c.city);
+    const country = str(c.country);
+    const location = mode !== 'online' ? [city, country].filter(Boolean).join(', ') || null : null;
+    const regn = isRecord(c.regnRequirements) ? c.regnRequirements : {};
+    const org = isRecord(c.organisation) ? str(c.organisation.name) : str(c.organisation);
+    const tags = [...stringList(c.required_skills ?? c.skills), ...stringList(c.tags)];
+
+    out.push({
+      source: 'unstop',
+      externalId: id,
+      url,
+      title,
+      description: stripHtml(c.short_description, 400),
+      imageUrl: str(c.cover_image),
+      organizer: str(c.organisation_title) ?? org,
+      prizeText: str(c.prizes),
+      tags: [...new Set(tags)],
+      mode,
+      location,
+      city,
+      country,
+      participants: num(c.registrations_count),
+      registrationDeadline: toDate(regn.end_regn_dt) ?? toDate(c.application_deadline),
+      startsAt: toDate(c.start_date),
+      endsAt: toDate(c.end_date),
+      winnersAnnounced: null,
+    });
+  }
+  return out;
+}
+
+export async function fetchUnstop(): Promise<ListingInput[]> {
   try {
-    const db = supabaseAdmin();
-    let total = 0;
-
-    // Try primary Unstop API endpoint
-    const res = await axios.post(
-      'https://unstop.com/api/public/opportunity/search-result',
-      {
-        opportunity: 'hackathon',
-        page: 1,
-        size: 300,
-        filters: { status: ['open', 'upcoming'] },
-      },
-      { headers: HEADERS, timeout: 20000 }
-    );
-
-    const competitions = extractList(res.data);
-
-    // Build all rows, then upsert in a single round-trip. Per-row awaited
-    // upserts in a loop are what make the scrape time out on serverless.
-    const rows = competitions
-      .filter((c) => c.title)
-      .map((c) => {
-        const sourceUrl = `https://unstop.com/hackathons/${c.slug || c.uid}`;
-
-        // Detect mode: prefer explicit type field, fall back to is_online
-        let mode: 'online' | 'offline' | 'hybrid' = 'online';
-        if (c.type === 'offline' || c.type === 'in-person') {
-          mode = 'offline';
-        } else if (c.type === 'hybrid') {
-          mode = 'hybrid';
-        } else if (c.is_online === false) {
-          mode = 'offline';
-        }
-
-        const location = mode !== 'online'
-          ? [c.city, c.country].filter(Boolean).join(', ') || null
-          : null;
-
-        return {
-          title: c.title,
-          description: c.short_description || null,
-          image_url: c.cover_image || null,
-          source: 'unstop',
-          source_url: sourceUrl,
-          organizer: c.organisation_title || null,
-          prize_amount: c.prizes || null,
-          tags: c.tags?.map((t) => t.name) || [],
-          mode,
-          location,
-          participants_count: c.registrations_count || 0,
-          registration_deadline: c.application_deadline || null,
-          start_date: c.start_date || null,
-          end_date: c.end_date || null,
-          updated_at: new Date().toISOString(),
-        };
-      });
-
-    if (rows.length > 0) {
-      const { error } = await db
-        .from('hackathons')
-        .upsert(rows, { onConflict: 'source_url', ignoreDuplicates: false });
-      if (error) throw error;
-      total = rows.length;
-    }
-
-    return { success: true, count: total };
+    // Identifying User-Agent only (enforced by politePost); no browser-like headers.
+    const data = await politePost<unknown>(ENDPOINT, {
+      opportunity: 'hackathon',
+      page: 1,
+      size: 300,
+      filters: { status: ['open', 'upcoming'] },
+    });
+    return normalizeUnstop(data);
   } catch (err) {
-    console.error('[unstop]', err);
-    return { success: false, error: String(err) };
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    if (status === 403) throw new Error('unstop: blocked (HTTP 403)');
+    throw err;
   }
 }
