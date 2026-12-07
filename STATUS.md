@@ -11,10 +11,10 @@ Personal hackathon tracker: listings, problem-statement analysis, past winners, 
 - 2026-12-07: Neon linked (branch production, Singapore); backend spec v2 approved.
 
 ## In progress
-- Branch phase0-backend complete, awaiting owner merge to master.
+- Phase 0 merged to master (local, not pushed). Next: push + deploy.
 
 ## Next
-1. Merge phase0-backend to master (owner).
+1. Push master to GitHub (owner).
 2. Deploy per docs/ops/deploy-checklist.md.
 3. Write phase 1 plan (rounds + reminders; Vercel Schedules hourly tick).
 
