@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth/require';
-import { safeFetchText } from '@/lib/net/safeFetch';
+import { safeFetchText, SafeFetchError } from '@/lib/net/safeFetch';
 import { parse } from 'node-html-parser';
 
 export const dynamic = 'force-dynamic';
@@ -93,10 +93,11 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ title, description, image_url, organizer, start_date, end_date, location, platform });
   } catch (err) {
-    // SafeFetchError and DNS errors (ENOTFOUND etc.) are all reported as 422.
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to fetch', platform },
-      { status: 422 },
-    );
+    // SafeFetchError messages are safe to expose; anything else (DNS, socket) may leak internal addresses.
+    if (err instanceof SafeFetchError) {
+      return NextResponse.json({ error: err.message, platform }, { status: 422 });
+    }
+    console.error('fetch-url failed:', err);
+    return NextResponse.json({ error: 'Could not fetch page', platform }, { status: 422 });
   }
 }

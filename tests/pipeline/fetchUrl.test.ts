@@ -28,7 +28,7 @@ describe('fetch-url route', () => {
     safeFetchText.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND nope.invalid'), { code: 'ENOTFOUND' }));
     const res = await call('https://nope.invalid/');
     expect(res.status).toBe(422);
-    expect((await res.json()).platform).toBe('other');
+    expect(await res.json()).toEqual({ error: 'Could not fetch page', platform: 'other' });
   });
   it('parses html on success', async () => {
     safeFetchText.mockResolvedValue({ finalUrl: 'x', status: 200, truncated: false, text: '<html><head><meta property="og:title" content="Cool Hack - Devpost"></head></html>' });

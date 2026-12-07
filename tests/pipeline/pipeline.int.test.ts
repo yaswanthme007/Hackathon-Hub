@@ -68,6 +68,22 @@ describe.skipIf(!url)('pipeline (test branch)', () => {
     expect(await q.removeFromPipeline(B, L)).toBe('not_found');
   });
 
+  it('stores manual urls normalized (create + update)', async () => {
+    const { listingId } = await q.createManualListing(A, { title: 'N', url: 'https://Example.ORG/Path/?utm=1' });
+    const r1 = await sql`select url from listings where id = ${listingId}`;
+    expect(r1[0].url).toBe('https://example.org/Path');
+    expect(await q.updateManualListing(A, listingId, { url: 'https://Foo.com/x/' })).toBe('ok');
+    const r2 = await sql`select url from listings where id = ${listingId}`;
+    expect(r2[0].url).toBe('https://foo.com/x');
+    await q.deleteManualListing(A, listingId);
+    const { listingId: n } = await q.createManualListing(A, { title: 'No url' });
+    const r3 = await sql`select url from listings where id = ${n}`;
+    expect(r3[0].url).toBe(`manual:${n}`);
+    await q.deleteManualListing(A, n);
+  });
+});
+
+describe('pipeline routes (no db)', () => {
   it('unauthenticated GET /api/me/listings -> 401', async () => {
     authMock.mockResolvedValue(null);
     const { GET } = await import('@/app/api/me/listings/route');

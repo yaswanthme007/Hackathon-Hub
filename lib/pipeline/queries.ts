@@ -83,6 +83,14 @@ export async function patchPipelineItem(userId: string, listingId: string, patch
   return rows.length ? 'ok' : 'not_found';
 }
 
+function safeNormalize(u: string): string | null {
+  try {
+    return normalizeUrl(u);
+  } catch {
+    return null;
+  }
+}
+
 const toDate = (v: string | null | undefined) => (v === undefined ? undefined : v === null ? null : new Date(v));
 
 export async function createManualListing(
@@ -119,7 +127,7 @@ export async function createManualListing(
       source: 'manual',
       externalId: randomUUID(),
       createdBy: userId,
-      url: input.url ?? `manual:${id}`,
+      url: input.url ? safeNormalize(input.url) ?? input.url : `manual:${id}`,
       title: input.title,
       description: input.description ?? null,
       organizer: input.organizer ?? null,
@@ -140,7 +148,7 @@ export async function updateManualListing(userId: string, id: string, patch: Man
   if (!isUuid(id)) return 'not_found';
   const { registrationDeadline, startsAt, endsAt, url, ...rest } = patch;
   const set: Record<string, unknown> = { ...rest, updatedAt: new Date() };
-  if (url !== undefined) set.url = url;
+  if (url !== undefined) set.url = safeNormalize(url) ?? url;
   if (registrationDeadline !== undefined) set.registrationDeadline = toDate(registrationDeadline);
   if (startsAt !== undefined) set.startsAt = toDate(startsAt);
   if (endsAt !== undefined) set.endsAt = toDate(endsAt);
