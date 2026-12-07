@@ -14,7 +14,7 @@ const chain = (): unknown =>
   });
 const fakeDb = chain() as never;
 
-import { runScrape } from '@/lib/jobs/scrape';
+import { runScrape, defaultSources } from '@/lib/jobs/scrape';
 
 const row = (id: string): ListingInput => ({
   source: 'devpost', externalId: id, url: 'https://x/' + id, title: id, description: null, imageUrl: null,
@@ -68,5 +68,29 @@ describe('runScrape', () => {
     expect(r.ok).toBe(true);
     expect(r.results.devpost).toEqual({ ok: true, count: 0 });
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('reports ok=false to beat when cleanup throws', async () => {
+    const failing = {
+      insert: () => chain(),
+      select: () => chain(),
+      delete: () => { throw new Error('cleanup kaboom'); },
+    } as never;
+    const r = await runScrape({ db: failing, sources: ['devpost'], scrapers: { devpost: async () => [] } });
+    expect(r.ok).toBe(false);
+    expect(beatMock).toHaveBeenCalledWith(
+      'scrape',
+      expect.objectContaining({ ok: false, error: expect.stringContaining('cleanup') }),
+      failing,
+    );
+  });
+});
+
+describe('defaultSources', () => {
+  it('excludes unstop by default', () => {
+    expect(defaultSources({})).toEqual(['devpost', 'hackerearth', 'devfolio']);
+  });
+  it('reads SCRAPE_SOURCES, ignoring unknown entries', () => {
+    expect(defaultSources({ SCRAPE_SOURCES: 'unstop, devpost,bogus' })).toEqual(['unstop', 'devpost']);
   });
 });

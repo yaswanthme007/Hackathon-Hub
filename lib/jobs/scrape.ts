@@ -32,13 +32,26 @@ async function runSource(name: Source, scraper: Scraper): Promise<SourceResult> 
   }
 }
 
+const FALLBACK_SOURCES: Source[] = ['devpost', 'hackerearth', 'devfolio'];
+
+export function defaultSources(env: Record<string, string | undefined> = process.env): Source[] {
+  const raw = env.SCRAPE_SOURCES;
+  if (!raw || !raw.trim()) return FALLBACK_SOURCES;
+  const valid = Object.keys(SCRAPERS) as Source[];
+  const picked = raw
+    .split(',')
+    .map((x) => x.trim().toLowerCase())
+    .filter((x): x is Source => (valid as string[]).includes(x));
+  return [...new Set(picked)];
+}
+
 export async function runScrape(
   opts: { sources?: Source[]; scrapers?: Partial<Record<Source, Scraper>>; db?: Db } = {},
 ): Promise<{ ok: boolean; results: Record<string, SourceResult>; durationMs: number }> {
   const database = opts.db ?? defaultDb;
   const started = Date.now();
   const scrapers = { ...SCRAPERS, ...(opts.scrapers ?? {}) } as Record<Source, Scraper>;
-  const sources = opts.sources ?? (Object.keys(SCRAPERS) as Source[]);
+  const sources = opts.sources ?? defaultSources();
 
   const settled = await Promise.allSettled(
     sources.map(async (s) => {
@@ -81,7 +94,7 @@ export async function runScrape(
   }
 
   const failed = Object.entries(results).filter(([, r]) => !r.ok);
-  const ok = failed.length === 0;
+  const ok = failed.length === 0 && !logError && !cleanupError;
   const errors = [
     ...failed.map(([s, r]) => `${s}: ${r.error}`),
     ...(logError ? [logError] : []),

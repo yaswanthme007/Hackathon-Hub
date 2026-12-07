@@ -47,7 +47,7 @@ export async function upsertListings(
   let updated = 0;
   let changeCount = 0;
   const now = new Date();
-  const stmts: unknown[] = [];
+  const groups: unknown[][] = [];
 
   for (const row of incoming) {
     const stored = existing.get(`${row.source}\u0000${row.externalId}`);
@@ -79,7 +79,7 @@ export async function upsertListings(
     };
     if (!stored) {
       inserted++;
-      stmts.push(database.insert(listings).values(base).onConflictDoNothing());
+      groups.push([database.insert(listings).values(base).onConflictDoNothing()]);
       continue;
     }
     updated++;
@@ -91,15 +91,15 @@ export async function upsertListings(
       lastSeenAt: now,
       updatedAt: now,
     };
-    stmts.push(
+    const group: unknown[] = [
       database
         .insert(listings)
         .values(base)
         .onConflictDoUpdate({ target: [listings.source, listings.externalId], set }),
-    );
+    ];
     for (const c of changes) {
       changeCount++;
-      stmts.push(
+      group.push(
         database.insert(listingChanges).values({
           listingId: stored.id,
           field: c.field,
@@ -110,11 +110,23 @@ export async function upsertListings(
         }),
       );
     }
+    groups.push(group);
   }
 
-  for (let i = 0; i < stmts.length; i += CHUNK) {
+  // pack whole per-listing groups into chunks of <= CHUNK statements
+  const chunks: unknown[][] = [];
+  let cur: unknown[] = [];
+  for (const g of groups) {
+    if (cur.length > 0 && cur.length + g.length > CHUNK) {
+      chunks.push(cur);
+      cur = [];
+    }
+    cur.push(...g);
+  }
+  if (cur.length) chunks.push(cur);
+  for (const c of chunks) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await database.batch(stmts.slice(i, i + CHUNK) as any);
+    await database.batch(c as any);
   }
   return { inserted, updated, changes: changeCount };
 }
