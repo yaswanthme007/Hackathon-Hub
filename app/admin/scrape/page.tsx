@@ -12,12 +12,14 @@ const SOURCES = [
   { id: 'devfolio',    label: 'Devfolio',     note: 'Public search API' },
 ];
 
+const DEFAULT_SELECTED = ['devpost', 'hackerearth', 'devfolio'];
+
 interface ScrapeResult { success: boolean; count?: number; error?: string; }
 type Status = 'idle' | 'running' | 'done' | 'error';
 
 export default function ScrapeAdminPage() {
   const [secret, setSecret]   = useState('');
-  const [selected, setSelected] = useState<string[]>(SOURCES.map((s) => s.id));
+  const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED);
   const [status, setStatus]   = useState<Status>('idle');
   const [results, setResults] = useState<Record<string, ScrapeResult>>({});
   const [duration, setDuration] = useState<number | null>(null);
@@ -38,7 +40,12 @@ export default function ScrapeAdminPage() {
         body: JSON.stringify({ sources: selected }),
       });
       if (res.status === 401) { setError('Wrong secret — check CRON_SECRET in .env.local'); setStatus('error'); return; }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.error === 'string' && data.error ? data.error : `Request failed (HTTP ${res.status})`);
+        setStatus('error');
+        return;
+      }
       const mapped: Record<string, ScrapeResult> = {};
       let sum = 0;
       for (const [k, r] of Object.entries((data.results ?? {}) as Record<string, { ok: boolean; count: number; error?: string }>)) {

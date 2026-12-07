@@ -23,7 +23,8 @@ async function runSource(name: Source, scraper: Scraper): Promise<SourceResult> 
       timer = setTimeout(() => reject(new Error(`${name}: timed out after ${SOURCE_TIMEOUT_MS / 1000}s`)), SOURCE_TIMEOUT_MS);
     });
     const rows = await Promise.race([scraper(), timeout]);
-    if (rows.length > 0) await upsertListings(rows);
+    if (rows.length === 0) return { ok: false, count: 0, error: `${name}: 0 rows` };
+    await upsertListings(rows);
     return { ok: true, count: rows.length };
   } catch (e) {
     return { ok: false, count: 0, error: errMsg(e) };
@@ -42,7 +43,7 @@ export function defaultSources(env: Record<string, string | undefined> = process
     .split(',')
     .map((x) => x.trim().toLowerCase())
     .filter((x): x is Source => (valid as string[]).includes(x));
-  return [...new Set(picked)];
+  return picked.length ? [...new Set(picked)] : FALLBACK_SOURCES;
 }
 
 export async function runScrape(
@@ -52,6 +53,11 @@ export async function runScrape(
   const started = Date.now();
   const scrapers = { ...SCRAPERS, ...(opts.scrapers ?? {}) } as Record<Source, Scraper>;
   const sources = opts.sources ?? defaultSources();
+  if (sources.length === 0) {
+    const durationMs = Date.now() - started;
+    await beat('scrape', { ok: false, error: 'no sources', durationMs }, database);
+    return { ok: false, results: {}, durationMs };
+  }
 
   const settled = await Promise.allSettled(
     sources.map(async (s) => {

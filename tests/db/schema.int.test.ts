@@ -2,8 +2,10 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { neon } from '@neondatabase/serverless';
 
 const url = process.env.TEST_DATABASE_URL;
+const unsafe = !!url && (url === process.env.DATABASE_URL || url === process.env.DATABASE_URL_UNPOOLED);
 
 describe.skipIf(!url)('db schema (test branch)', () => {
+  if (unsafe) throw new Error('TEST_DATABASE_URL equals a production URL; refusing to run');
   const sql = neon(url!);
 
   beforeAll(async () => {

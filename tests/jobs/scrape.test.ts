@@ -63,11 +63,19 @@ describe('runScrape', () => {
     expect(r.ok).toBe(false);
   });
 
-  it('treats an empty result as ok with count 0 and skips upsert', async () => {
+  it('treats an empty result as a failure and skips upsert', async () => {
     const r = await runScrape({ db: fakeDb, sources: ['devpost'], scrapers: { devpost: async () => [] } });
-    expect(r.ok).toBe(true);
-    expect(r.results.devpost).toEqual({ ok: true, count: 0 });
+    expect(r.ok).toBe(false);
+    expect(r.results.devpost).toEqual({ ok: false, count: 0, error: 'devpost: 0 rows' });
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('fails with no sources when the list is explicitly empty', async () => {
+    const r = await runScrape({ db: fakeDb, sources: [] });
+    expect(r.ok).toBe(false);
+    expect(r.results).toEqual({});
+    expect(beatMock.mock.calls[0][0]).toBe('scrape');
+    expect(beatMock.mock.calls[0][1]).toMatchObject({ ok: false, error: 'no sources' });
   });
 
   it('reports ok=false to beat when cleanup throws', async () => {
@@ -76,7 +84,7 @@ describe('runScrape', () => {
       select: () => chain(),
       delete: () => { throw new Error('cleanup kaboom'); },
     } as never;
-    const r = await runScrape({ db: failing, sources: ['devpost'], scrapers: { devpost: async () => [] } });
+    const r = await runScrape({ db: failing, sources: ['devpost'], scrapers: { devpost: async () => [row('a')] } });
     expect(r.ok).toBe(false);
     expect(beatMock).toHaveBeenCalledWith(
       'scrape',
@@ -89,6 +97,9 @@ describe('runScrape', () => {
 describe('defaultSources', () => {
   it('excludes unstop by default', () => {
     expect(defaultSources({})).toEqual(['devpost', 'hackerearth', 'devfolio']);
+  });
+  it('falls back to defaults when SCRAPE_SOURCES has no valid names', () => {
+    expect(defaultSources({ SCRAPE_SOURCES: 'bogus, ,nope' })).toEqual(['devpost', 'hackerearth', 'devfolio']);
   });
   it('reads SCRAPE_SOURCES, ignoring unknown entries', () => {
     expect(defaultSources({ SCRAPE_SOURCES: 'unstop, devpost,bogus' })).toEqual(['unstop', 'devpost']);
