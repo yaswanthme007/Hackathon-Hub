@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth/require';
-import { badRequest, readJson, unauthorized } from '@/lib/pipeline/http';
+import { badRequest, readJson, unauthorized } from '@/lib/http/json';
 import { createManualListing } from '@/lib/pipeline/queries';
 import { manualListingInputSchema } from '@/lib/pipeline/schemas';
 

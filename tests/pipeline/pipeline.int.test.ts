@@ -63,18 +63,27 @@ describe.skipIf(!url)('pipeline (test branch)', () => {
     expect((await q.getPipeline(B)).items[0].stage).toBe('applied');
   });
 
+  it('link path never downgrades a later stage', async () => {
+    expect(await q.setStage(B, L, 'accepted')).toBe('ok');
+    const r2 = await q.createManualListing(B, { title: 'dup', url: 'HTTPS://UNSTOP.com/hackathons/x/?q=1', stage: 'applied' });
+    expect(r2).toEqual({ listingId: L, linkedExisting: true });
+    const item = (await q.getPipeline(B)).items.find((i) => i.listing.id === L);
+    expect(item?.stage).toBe('accepted');
+    await q.setStage(B, L, 'applied');
+  });
+
   it('removeFromPipeline', async () => {
     expect(await q.removeFromPipeline(B, L)).toBe('ok');
     expect(await q.removeFromPipeline(B, L)).toBe('not_found');
   });
 
-  it('stores manual urls normalized (create + update)', async () => {
-    const { listingId } = await q.createManualListing(A, { title: 'N', url: 'https://Example.ORG/Path/?utm=1' });
+  it('stores manual urls raw (trimmed), create + update', async () => {
+    const { listingId } = await q.createManualListing(A, { title: 'N', url: '  https://Example.ORG/Path/?utm=1#frag ' });
     const r1 = await sql`select url from listings where id = ${listingId}`;
-    expect(r1[0].url).toBe('https://example.org/Path');
-    expect(await q.updateManualListing(A, listingId, { url: 'https://Foo.com/x/' })).toBe('ok');
+    expect(r1[0].url).toBe('https://Example.ORG/Path/?utm=1#frag');
+    expect(await q.updateManualListing(A, listingId, { url: 'https://Foo.com/x/?a=b' })).toBe('ok');
     const r2 = await sql`select url from listings where id = ${listingId}`;
-    expect(r2[0].url).toBe('https://foo.com/x');
+    expect(r2[0].url).toBe('https://Foo.com/x/?a=b');
     await q.deleteManualListing(A, listingId);
     const { listingId: n } = await q.createManualListing(A, { title: 'No url' });
     const r3 = await sql`select url from listings where id = ${n}`;

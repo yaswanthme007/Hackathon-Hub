@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, ne, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { listings, userListings, type Listing } from '@/lib/db/schema';
 import { normalizeUrl } from '@/lib/listings/normalize';
@@ -99,12 +99,7 @@ export async function createManualListing(
 ): Promise<{ listingId: string; linkedExisting: boolean }> {
   const stage = input.stage ?? 'applied';
   if (input.url) {
-    let normalized: string | null = null;
-    try {
-      normalized = normalizeUrl(input.url);
-    } catch {
-      normalized = null;
-    }
+    const normalized = safeNormalize(input.url);
     if (normalized) {
       const [existing] = await db
         .select({ id: listings.id })
@@ -115,7 +110,12 @@ export async function createManualListing(
         await db
           .insert(userListings)
           .values({ userId, listingId: existing.id, stage })
-          .onConflictDoUpdate({ target: [userListings.userId, userListings.listingId], set: { stage, updatedAt: new Date() } });
+          .onConflictDoUpdate({
+            target: [userListings.userId, userListings.listingId],
+            set: { stage, updatedAt: new Date() },
+            // never downgrade a later stage (shortlisted/accepted/rejected)
+            setWhere: inArray(userListings.stage, ['saved', 'applied']),
+          });
         return { listingId: existing.id, linkedExisting: true };
       }
     }
@@ -127,7 +127,7 @@ export async function createManualListing(
       source: 'manual',
       externalId: randomUUID(),
       createdBy: userId,
-      url: input.url ? safeNormalize(input.url) ?? input.url : `manual:${id}`,
+      url: input.url ? input.url.trim() : `manual:${id}`,
       title: input.title,
       description: input.description ?? null,
       organizer: input.organizer ?? null,
@@ -148,7 +148,7 @@ export async function updateManualListing(userId: string, id: string, patch: Man
   if (!isUuid(id)) return 'not_found';
   const { registrationDeadline, startsAt, endsAt, url, ...rest } = patch;
   const set: Record<string, unknown> = { ...rest, updatedAt: new Date() };
-  if (url !== undefined) set.url = safeNormalize(url) ?? url;
+  if (url !== undefined) set.url = url.trim();
   if (registrationDeadline !== undefined) set.registrationDeadline = toDate(registrationDeadline);
   if (startsAt !== undefined) set.startsAt = toDate(startsAt);
   if (endsAt !== undefined) set.endsAt = toDate(endsAt);
