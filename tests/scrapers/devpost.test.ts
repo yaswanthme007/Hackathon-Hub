@@ -6,16 +6,16 @@ import { expectValidListings, GARBAGE } from './helpers';
 describe('parseDevpostDates (UTC, timezone independent)', () => {
   const iso = (r: { start: Date | null; end: Date | null }) => [r.start?.toISOString(), r.end?.toISOString()];
   it('parses "Nov 14 - Dec 15, 2025"', () => {
-    expect(iso(parseDevpostDates('Nov 14 - Dec 15, 2025'))).toEqual(['2025-11-14T00:00:00.000Z', '2025-12-15T00:00:00.000Z']);
+    expect(iso(parseDevpostDates('Nov 14 - Dec 15, 2025'))).toEqual(['2025-11-14T00:00:00.000Z', '2025-12-15T23:59:59.999Z']);
   });
   it('handles year-crossing "Dec 28 - Jan 05, 2027"', () => {
-    expect(iso(parseDevpostDates('Dec 28 - Jan 05, 2027'))).toEqual(['2026-12-28T00:00:00.000Z', '2027-01-05T00:00:00.000Z']);
+    expect(iso(parseDevpostDates('Dec 28 - Jan 05, 2027'))).toEqual(['2026-12-28T00:00:00.000Z', '2027-01-05T23:59:59.999Z']);
   });
   it('handles full dates both sides', () => {
-    expect(iso(parseDevpostDates('Dec 02, 2025 - Feb 10, 2026'))).toEqual(['2025-12-02T00:00:00.000Z', '2026-02-10T00:00:00.000Z']);
+    expect(iso(parseDevpostDates('Dec 02, 2025 - Feb 10, 2026'))).toEqual(['2025-12-02T00:00:00.000Z', '2026-02-10T23:59:59.999Z']);
   });
   it('handles "Dec 05 - 26, 2026"', () => {
-    expect(iso(parseDevpostDates('Dec 05 - 26, 2026'))).toEqual(['2026-12-05T00:00:00.000Z', '2026-12-26T00:00:00.000Z']);
+    expect(iso(parseDevpostDates('Dec 05 - 26, 2026'))).toEqual(['2026-12-05T00:00:00.000Z', '2026-12-26T23:59:59.999Z']);
   });
   it('returns nulls for junk', () => {
     expect(parseDevpostDates('soon')).toEqual({ start: null, end: null });

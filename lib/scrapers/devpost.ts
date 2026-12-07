@@ -15,7 +15,7 @@ function parsePart(p: string): { m: number; d: number; y: number | null } | null
 
 /**
  * Devpost gives a human range like "Nov 14 - Dec 15, 2025", "Dec 05 - 26, 2026"
- * or "Dec 02, 2025 - Feb 10, 2026". Dates are interpreted as UTC midnight so the
+ * or "Dec 02, 2025 - Feb 10, 2026". Dates are interpreted in UTC (start 00:00, end 23:59:59.999) so the
  * result does not depend on the server's timezone.
  */
 export function parseDevpostDates(raw: string | null | undefined): { start: Date | null; end: Date | null } {
@@ -47,7 +47,9 @@ export function parseDevpostDates(raw: string | null | undefined): { start: Date
       start = toDate(l, y! - 1);
     }
   }
-  return { start, end };
+  // Inclusive end date: the event/submissions run through the end of that UTC day.
+  const endOfDay = end ? new Date(end.getTime() + 86_400_000 - 1) : null;
+  return { start, end: endOfDay };
 }
 
 export function normalizeDevpost(raw: unknown): ListingInput[] {
