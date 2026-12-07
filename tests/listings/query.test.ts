@@ -17,6 +17,10 @@ describe('listListingsQuerySchema', () => {
     expect(listListingsQuerySchema.safeParse({ sort: 'bogus' }).success).toBe(false);
     expect(listListingsQuerySchema.safeParse({ search: 'a'.repeat(500) }).success).toBe(false);
   });
+  it('rejects page=10001 and accepts page=10000', () => {
+    expect(listListingsQuerySchema.safeParse({ page: '10001' }).success).toBe(false);
+    expect(listListingsQuerySchema.safeParse({ page: '10000' }).success).toBe(true);
+  });
   it('accepts offline mode (query layer treats offline as offline+hybrid)', () => {
     expect(listListingsQuerySchema.parse({ mode: 'offline' }).mode).toBe('offline');
   });

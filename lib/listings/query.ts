@@ -14,7 +14,7 @@ export const listListingsQuerySchema = z.object({
   domain: z.preprocess(emptyToUndef, z.string().max(100).optional()),
   sort: z.enum(['newest', 'deadline', 'participants', 'prize']).default('newest'),
   deadline: z.enum(['all', 'today', 'week', 'month']).default('all'),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
   kind: z.enum(['hackathon', 'event']).default('hackathon'),
 });
 export type ListListingsQuery = z.infer<typeof listListingsQuerySchema>;

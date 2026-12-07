@@ -44,6 +44,16 @@ export type ApplicationStatus =
   | 'accepted'
   | 'rejected';
 
+export type Stage = 'saved' | 'applied' | 'shortlisted' | 'accepted' | 'rejected';
+
+export interface UserHackathonRow {
+  status: 'registered' | 'shortlisted';
+  hackathon_id: string;
+  chat_links: ChatLink[];
+  created_at: string;
+  hackathons: Hackathon;
+}
+
 export interface ChatLink {
   id: string;
   url: string;
