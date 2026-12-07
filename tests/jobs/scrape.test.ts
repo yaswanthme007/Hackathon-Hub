@@ -1,0 +1,72 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ListingInput } from '@/lib/listings/types';
+
+const upsert = vi.hoisted(() => vi.fn());
+const beatMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/jobs/upsert', () => ({ upsertListings: upsert }));
+vi.mock('@/lib/jobs/heartbeat', () => ({ beat: beatMock, readHealth: vi.fn() }));
+
+// chainable, awaitable stand-in for the drizzle client
+const chain = (): unknown =>
+  new Proxy(function () {}, {
+    get: (_t, p) => (p === 'then' ? (res: (v: unknown) => void) => res([]) : chain()),
+    apply: () => chain(),
+  });
+const fakeDb = chain() as never;
+
+import { runScrape } from '@/lib/jobs/scrape';
+
+const row = (id: string): ListingInput => ({
+  source: 'devpost', externalId: id, url: 'https://x/' + id, title: id, description: null, imageUrl: null,
+  organizer: null, prizeText: null, tags: [], mode: 'online', location: null, city: null, country: null,
+  participants: 0, registrationDeadline: null, startsAt: null, endsAt: null, winnersAnnounced: null,
+});
+
+beforeEach(() => {
+  upsert.mockReset().mockResolvedValue({ inserted: 0, updated: 0, changes: 0 });
+  beatMock.mockReset().mockResolvedValue(undefined);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('runScrape', () => {
+  it('isolates a throwing source from the others', async () => {
+    const rows = [row('a'), row('b'), row('c')];
+    const r = await runScrape({
+      db: fakeDb,
+      sources: ['devpost', 'devfolio'],
+      scrapers: {
+        devpost: async () => { throw new Error('unstop: blocked (HTTP 403)'); },
+        devfolio: async () => rows,
+      },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.results.devpost.ok).toBe(false);
+    expect(r.results.devpost.error).toContain('403');
+    expect(r.results.devfolio).toEqual({ ok: true, count: 3 });
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0][0]).toEqual(rows);
+    expect(beatMock).toHaveBeenCalledWith('scrape', expect.objectContaining({ ok: false }), fakeDb);
+  });
+
+  it('times out a hanging source after 90s without blocking others', async () => {
+    vi.useFakeTimers();
+    const p = runScrape({
+      db: fakeDb,
+      sources: ['devpost', 'devfolio'],
+      scrapers: { devpost: () => new Promise(() => {}), devfolio: async () => [row('a')] },
+    });
+    await vi.advanceTimersByTimeAsync(90_000);
+    const r = await p;
+    expect(r.results.devpost.ok).toBe(false);
+    expect(r.results.devpost.error).toMatch(/timed out/);
+    expect(r.results.devfolio.ok).toBe(true);
+    expect(r.ok).toBe(false);
+  });
+
+  it('treats an empty result as ok with count 0 and skips upsert', async () => {
+    const r = await runScrape({ db: fakeDb, sources: ['devpost'], scrapers: { devpost: async () => [] } });
+    expect(r.ok).toBe(true);
+    expect(r.results.devpost).toEqual({ ok: true, count: 0 });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+});
