@@ -33,12 +33,12 @@ export async function readHealth(
   const row = rows[0];
   let check: { ok: boolean; lastOkAt: string | null; reason?: string };
   if (!row) {
-    check = { ok: false, lastOkAt: null, reason: 'never run' };
+    check = { ok: false, lastOkAt: null, reason: 'never_ran' };
   } else {
     const lastOkAt = row.lastOkAt ? row.lastOkAt.toISOString() : null;
-    if (row.lastError) check = { ok: false, lastOkAt, reason: `last run errored: ${row.lastError}` };
+    if (row.lastError) check = { ok: false, lastOkAt, reason: 'last_run_failed' };
     else if (!row.lastOkAt || now.getTime() - row.lastOkAt.getTime() > STALE_MS)
-      check = { ok: false, lastOkAt, reason: 'stale (no successful run in 26h)' };
+      check = { ok: false, lastOkAt, reason: 'stale' };
     else check = { ok: true, lastOkAt };
   }
   return { ok: check.ok, checks: { scrape: check } };
