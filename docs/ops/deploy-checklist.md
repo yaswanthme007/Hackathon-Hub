@@ -17,6 +17,8 @@ Use placeholders below; never commit real values.
 - `ALLOWED_EMAILS` (comma-separated, e.g. `you@example.com`)
 - Optional: `SCRAPE_SOURCES` (leave unset to use the defaults)
 
+Delete leftover variables from the old Supabase setup, if present: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SCRAPE_SECRET`.
+
 ## 3. Migrate production DB (once)
 Run `npm run db:migrate` locally with `.env.local` pointing at the production Neon branch (`DATABASE_URL_UNPOOLED`).
 
@@ -26,6 +28,8 @@ Deploy from `master`. `vercel.json` registers the daily cron (00:30 UTC / 06:00 
 ## 5. First scrape
 Trigger manually from `/admin/scrape` on the deployed site (it POSTs `/api/cron/scrape`; type your `CRON_SECRET` as the Bearer token), or:
 `curl -X POST https://<vercel-domain>/api/cron/scrape -H "Authorization: Bearer $CRON_SECRET"`
+
+The first scrape uses the default 3 sources (devpost, hackerearth, devfolio); unstop is excluded.
 
 ## 6. Monitoring
 Create a cron-job.org job: `GET https://<vercel-domain>/api/health` hourly, notify `you@example.com` on failure (non-200). 503 reasons: `never_ran`, `last_run_failed`, `stale` (>26h), `db_unreachable`.
