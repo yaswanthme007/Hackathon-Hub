@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isAllowedEmail } from '@/lib/auth/allowlist';
+import { isAllowedEmail, canSignIn } from '@/lib/auth/allowlist';
 
 describe('isAllowedEmail', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -23,5 +23,15 @@ describe('isAllowedEmail', () => {
     expect(isAllowedEmail(null, 'me@gmail.com')).toBe(false);
     expect(isAllowedEmail(undefined, 'me@gmail.com')).toBe(false);
     expect(isAllowedEmail('', 'me@gmail.com')).toBe(false);
+  });
+});
+
+describe('canSignIn', () => {
+  it('requires email_verified === true and an allowlisted email', () => {
+    expect(canSignIn({ email_verified: true }, 'a@x.com', 'a@x.com')).toBe(true);
+    expect(canSignIn({ email_verified: false }, 'a@x.com', 'a@x.com')).toBe(false);
+    expect(canSignIn({}, 'a@x.com', 'a@x.com')).toBe(false);
+    expect(canSignIn(undefined, 'a@x.com', 'a@x.com')).toBe(false);
+    expect(canSignIn({ email_verified: true }, 'b@x.com', 'a@x.com')).toBe(false);
   });
 });

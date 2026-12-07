@@ -11,3 +11,13 @@ export function isAllowedEmail(
   if (allowed.length === 0) return false;
   return allowed.includes(email.trim().toLowerCase());
 }
+
+/** Sign-in gate: Google must report a verified email AND it must be allowlisted. */
+export function canSignIn(
+  profile: { email_verified?: boolean | null } | null | undefined,
+  email: string | null | undefined,
+  list?: string,
+): boolean {
+  if (profile?.email_verified !== true) return false;
+  return list === undefined ? isAllowedEmail(email) : isAllowedEmail(email, list);
+}

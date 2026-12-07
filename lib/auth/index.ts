@@ -3,7 +3,7 @@ import Google from 'next-auth/providers/google';
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
 import { db } from '@/lib/db';
 import { users, accounts, verificationTokens } from '@/lib/db/schema';
-import { isAllowedEmail } from './allowlist';
+import { canSignIn } from './allowlist';
 
 declare module 'next-auth' {
   interface Session {
@@ -25,8 +25,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [Google],
   session: { strategy: 'jwt' },
   callbacks: {
-    signIn({ user }) {
-      return isAllowedEmail(user.email);
+    signIn({ user, profile }) {
+      return canSignIn(profile, user.email);
     },
     jwt({ token, user }) {
       if (user?.id) token.uid = user.id;
