@@ -1,0 +1,132 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import { db as defaultDb } from '@/lib/db';
+import { listingChanges, listings } from '@/lib/db/schema';
+import { contentHash, diffListing, normalizeUrl, parsePrizeUsd } from '@/lib/listings/normalize';
+import type { ListingInput } from '@/lib/listings/types';
+import type { Db } from './heartbeat';
+
+const CHUNK = 100;
+
+function safeNormalize(url: string): string {
+  try {
+    return normalizeUrl(url);
+  } catch {
+    return url;
+  }
+}
+
+export async function upsertListings(
+  rows: ListingInput[],
+  database: Db = defaultDb,
+): Promise<{ inserted: number; updated: number; changes: number }> {
+  // dedupe by (source, externalId); last occurrence wins
+  const byKey = new Map<string, ListingInput>();
+  for (const r of rows) byKey.set(`${r.source}\u0000${r.externalId}`, { ...r, url: safeNormalize(r.url) });
+  const incoming = [...byKey.values()];
+  if (incoming.length === 0) return { inserted: 0, updated: 0, changes: 0 };
+
+  // load existing rows, one query per source
+  const idsBySource = new Map<ListingInput['source'], string[]>();
+  for (const r of incoming) {
+    const a = idsBySource.get(r.source) ?? [];
+    a.push(r.externalId);
+    idsBySource.set(r.source, a);
+  }
+  const existing = new Map<string, typeof listings.$inferSelect>();
+  for (const [source, ids] of idsBySource) {
+    for (let i = 0; i < ids.length; i += 500) {
+      const found = await database
+        .select()
+        .from(listings)
+        .where(and(eq(listings.source, source), inArray(listings.externalId, ids.slice(i, i + 500))));
+      for (const f of found) existing.set(`${f.source}\u0000${f.externalId}`, f);
+    }
+  }
+
+  let inserted = 0;
+  let updated = 0;
+  let changeCount = 0;
+  const now = new Date();
+  const groups: unknown[][] = [];
+
+  for (const row of incoming) {
+    const stored = existing.get(`${row.source}\u0000${row.externalId}`);
+    const hash = contentHash(row);
+    const prizeUsd = parsePrizeUsd(row.prizeText);
+    const base = {
+      source: row.source,
+      externalId: row.externalId,
+      url: row.url,
+      title: row.title,
+      description: row.description,
+      imageUrl: row.imageUrl,
+      organizer: row.organizer,
+      prizeText: row.prizeText,
+      prizeUsd,
+      tags: row.tags,
+      mode: row.mode,
+      location: row.location,
+      city: row.city,
+      country: row.country,
+      participants: row.participants,
+      registrationDeadline: row.registrationDeadline,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      winnersAnnounced: row.winnersAnnounced ?? false,
+      contentHash: hash,
+      lastSeenAt: now,
+      updatedAt: now,
+    };
+    if (!stored) {
+      inserted++;
+      groups.push([database.insert(listings).values(base).onConflictDoNothing()]);
+      continue;
+    }
+    updated++;
+    const { patch, changes } = diffListing(stored, row);
+    const set = {
+      ...patch,
+      contentHash: hash,
+      ...(row.prizeText != null ? { prizeUsd } : {}),
+      lastSeenAt: now,
+      updatedAt: now,
+    };
+    const group: unknown[] = [
+      database
+        .insert(listings)
+        .values(base)
+        .onConflictDoUpdate({ target: [listings.source, listings.externalId], set }),
+    ];
+    for (const c of changes) {
+      changeCount++;
+      group.push(
+        database.insert(listingChanges).values({
+          listingId: stored.id,
+          field: c.field,
+          old: c.old,
+          new: c.new,
+          kind: c.kind,
+          detectedAt: now,
+        }),
+      );
+    }
+    groups.push(group);
+  }
+
+  // pack whole per-listing groups into chunks of <= CHUNK statements
+  const chunks: unknown[][] = [];
+  let cur: unknown[] = [];
+  for (const g of groups) {
+    if (cur.length > 0 && cur.length + g.length > CHUNK) {
+      chunks.push(cur);
+      cur = [];
+    }
+    cur.push(...g);
+  }
+  if (cur.length) chunks.push(cur);
+  for (const c of chunks) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await database.batch(c as any);
+  }
+  return { inserted, updated, changes: changeCount };
+}

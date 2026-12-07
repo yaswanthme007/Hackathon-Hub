@@ -1,127 +1,107 @@
-import axios from 'axios';
-import { supabaseAdmin } from '../supabase';
+import type { ListingInput } from '@/lib/listings/types';
+import { politeGet, sleep } from './http';
+import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml } from './util';
 
-interface DevpostChallenge {
-  id: number;
-  title: string;
-  tagline: string;
-  url: string;
-  thumbnail_url: string;
-  prize_amount: string;
-  registrations_count: number;
-  organization_name: string;
-  submission_period_dates: string;
-  open_state: string;
-  featured: boolean;
-  themes: Array<{ id: number; name: string }>;
-  location?: string;
-  online_hackathon?: boolean;
-}
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-const HEADERS = {
-  Accept: 'application/json',
-  'User-Agent': 'Mozilla/5.0 (compatible; HackathonHub/1.0)',
-};
-
-function stripHtml(html: string | null | undefined): string | null {
-  if (!html) return null;
-  const text = html
-    .replace(/<[^>]*>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#36;/g, '$')
-    .trim();
-  return text || null;
+function parsePart(p: string): { m: number; d: number; y: number | null } | null {
+  const x = p.trim().match(/^([A-Za-z]{3,})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
+  if (!x) return null;
+  const m = MONTHS.indexOf(x[1].slice(0, 3).toLowerCase());
+  const d = parseInt(x[2], 10);
+  if (m < 0 || d < 1 || d > 31) return null;
+  return { m, d, y: x[3] ? parseInt(x[3], 10) : null };
 }
 
 /**
- * Devpost gives a human range like "Nov 14 - Dec 15, 2025" or
- * "Dec 02, 2025 - Feb 10, 2026". Parse it into ISO start/end dates so the
- * rows can be sorted/filtered by proximity (otherwise every Devpost row has
- * null dates and looks "far away" / never gets filtered when it ends).
+ * Devpost gives a human range like "Nov 14 - Dec 15, 2025", "Dec 05 - 26, 2026"
+ * or "Dec 02, 2025 - Feb 10, 2026". Dates are interpreted in UTC (start 00:00, end 23:59:59.999) so the
+ * result does not depend on the server's timezone.
  */
-function parseDevpostDates(raw: string | null | undefined): { start: string | null; end: string | null } {
-  if (!raw) return { start: null, end: null };
+export function parseDevpostDates(raw: string | null | undefined): { start: Date | null; end: Date | null } {
+  const none = { start: null, end: null };
+  if (!raw) return none;
   const parts = raw.split(/\s+-\s+/);
-  if (parts.length !== 2) return { start: null, end: null };
+  if (parts.length !== 2) return none;
 
-  let [left] = parts.map((p) => p.trim());
-  const right = parts[1].trim();
-  // The year usually appears only on the right side; borrow it for the left.
-  const rightYear = right.match(/\b(20\d{2})\b/)?.[1];
-  if (rightYear && !/\b20\d{2}\b/.test(left)) left = `${left}, ${rightYear}`;
-
-  let start = Date.parse(left);
-  const end = Date.parse(right);
-
-  // Year-crossing range (e.g. "Dec 28 - Jan 05, 2027"): borrowing the right
-  // year puts the start after the end. When that happens, the start belongs to
-  // the previous year.
-  if (!Number.isNaN(start) && !Number.isNaN(end) && start > end) {
-    const back = new Date(start);
-    back.setFullYear(back.getFullYear() - 1);
-    start = back.getTime();
+  let right = parts[1].trim();
+  // "Dec 05 - 26, 2026": right side lacks a month, borrow it from the left.
+  if (/^\d/.test(right)) {
+    const month = parts[0].trim().match(/^[A-Za-z]+/)?.[0];
+    if (month) right = `${month} ${right}`;
   }
-
-  return {
-    start: Number.isNaN(start) ? null : new Date(start).toISOString(),
-    end: Number.isNaN(end) ? null : new Date(end).toISOString(),
+  const l = parsePart(parts[0]);
+  const r = parsePart(right);
+  const rightYear = r?.y ?? null;
+  const toDate = (v: { m: number; d: number }, y: number) => {
+    const t = new Date(Date.UTC(y, v.m, v.d));
+    return t.getUTCMonth() === v.m ? t : null; // rejects e.g. Feb 31
   };
+  const end = r && rightYear !== null ? toDate(r, rightYear) : null;
+  let start: Date | null = null;
+  if (l) {
+    const y = l.y ?? rightYear;
+    start = y !== null ? toDate(l, y) : null;
+    // Year-crossing range ("Dec 28 - Jan 05, 2027"): start belongs to the previous year.
+    if (start && end && l.y === null && start.getTime() > end.getTime()) {
+      start = toDate(l, y! - 1);
+    }
+  }
+  // Inclusive end date: the event/submissions run through the end of that UTC day.
+  const endOfDay = end ? new Date(end.getTime() + 86_400_000 - 1) : null;
+  return { start, end: endOfDay };
 }
 
-export async function scrapeDevpost(): Promise<{ success: boolean; count?: number; error?: string }> {
-  try {
-    const pages = [1, 2, 3, 4, 5]; // up to 5 pages = ~250 hackathons
-    const db = supabaseAdmin();
-    let total = 0;
+export function normalizeDevpost(raw: unknown): ListingInput[] {
+  if (!isRecord(raw) || !Array.isArray(raw.hackathons)) return [];
+  const out: ListingInput[] = [];
+  for (const c of raw.hackathons) {
+    if (!isRecord(c)) continue;
+    const title = str(c.title);
+    const id = str(c.id);
+    const url = safeUrl(str(c.url));
+    if (!title || !id || !url) continue;
 
-    for (const page of pages) {
-      const url =
-        `https://devpost.com/api/hackathons?status[]=upcoming&status[]=open` +
-        `&order_by=recently-added&per_page=50&page=${page}`;
+    const loc = isRecord(c.displayed_location) ? str(c.displayed_location.location) : null;
+    const online = !loc || /online/i.test(loc);
+    const { start, end } = parseDevpostDates(str(c.submission_period_dates));
+    const thumb = str(c.thumbnail_url);
 
-      const res = await axios.get(url, { headers: HEADERS, timeout: 15000 });
-      const challenges: DevpostChallenge[] = res.data?.hackathons || [];
-      if (challenges.length === 0) break;
-
-      // Build one batch and upsert it in a single round-trip (per-row upserts
-      // in a loop are what makes the scrape time out on serverless).
-      const rows = challenges.map((c) => {
-        const { start, end } = parseDevpostDates(c.submission_period_dates);
-        return {
-          title: c.title,
-          description: c.tagline || null,
-          image_url: c.thumbnail_url || null,
-          source: 'devpost',
-          source_url: c.url,
-          organizer: c.organization_name || null,
-          prize_amount: stripHtml(c.prize_amount),
-          tags: c.themes?.map((t) => t.name) || [],
-          mode: c.online_hackathon === false ? 'offline' : 'online',
-          location: c.location || null,
-          participants_count: c.registrations_count || 0,
-          start_date: start,
-          end_date: end,
-          // Devpost has no separate registration deadline; submissions close at end.
-          registration_deadline: end,
-          updated_at: new Date().toISOString(),
-        };
-      });
-
-      const { error } = await db
-        .from('hackathons')
-        .upsert(rows, { onConflict: 'source_url', ignoreDuplicates: false });
-      if (error) throw error;
-      total += rows.length;
-
-      await new Promise((r) => setTimeout(r, 600)); // polite delay between pages
-    }
-
-    return { success: true, count: total };
-  } catch (err) {
-    console.error('[devpost]', err);
-    return { success: false, error: String(err) };
+    out.push({
+      source: 'devpost',
+      externalId: id,
+      url,
+      title,
+      description: stripHtml(c.tagline ?? c.description, 400),
+      imageUrl: thumb ? (thumb.startsWith('//') ? `https:${thumb}` : thumb) : null,
+      organizer: str(c.organization_name),
+      prizeText: stripHtml(c.prize_amount),
+      tags: stringList(c.themes),
+      mode: online ? 'online' : 'offline',
+      location: online ? null : loc,
+      city: null,
+      country: null,
+      participants: num(c.registrations_count),
+      // Devpost has no separate registration deadline; submissions close at end.
+      registrationDeadline: end,
+      startsAt: start,
+      endsAt: end,
+      winnersAnnounced: typeof c.winners_announced === 'boolean' ? c.winners_announced : null,
+    });
   }
+  return out;
+}
+
+export async function fetchDevpost(): Promise<ListingInput[]> {
+  const all: ListingInput[] = [];
+  for (let page = 1; page <= 3; page++) {
+    const data = await politeGet<unknown>('https://devpost.com/api/hackathons', {
+      params: { 'status[]': 'open', order_by: 'recently-added', per_page: 50, page },
+    });
+    const items = normalizeDevpost(data);
+    if (items.length === 0) break;
+    all.push(...items);
+    if (page < 3) await sleep(PAGE_DELAY_MS);
+  }
+  return dedupeByExternalId(all);
 }

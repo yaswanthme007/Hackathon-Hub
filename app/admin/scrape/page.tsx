@@ -9,14 +9,17 @@ const SOURCES = [
   { id: 'devpost',      label: 'Devpost',      note: 'Public JSON API — most reliable' },
   { id: 'unstop',      label: 'Unstop',       note: 'Reverse-engineered API — may break' },
   { id: 'hackerearth', label: 'HackerEarth',  note: 'Public challenge API' },
+  { id: 'devfolio',    label: 'Devfolio',     note: 'Public search API' },
 ];
+
+const DEFAULT_SELECTED = ['devpost', 'hackerearth', 'devfolio'];
 
 interface ScrapeResult { success: boolean; count?: number; error?: string; }
 type Status = 'idle' | 'running' | 'done' | 'error';
 
 export default function ScrapeAdminPage() {
   const [secret, setSecret]   = useState('');
-  const [selected, setSelected] = useState<string[]>(SOURCES.map((s) => s.id));
+  const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED);
   const [status, setStatus]   = useState<Status>('idle');
   const [results, setResults] = useState<Record<string, ScrapeResult>>({});
   const [duration, setDuration] = useState<number | null>(null);
@@ -27,18 +30,29 @@ export default function ScrapeAdminPage() {
     setSelected((prev) => prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]);
 
   const run = async () => {
-    if (!secret)           { setError('Enter your SCRAPE_SECRET'); return; }
+    if (!secret)           { setError('Enter your CRON_SECRET'); return; }
     if (!selected.length)  { setError('Select at least one source'); return; }
     setError(''); setStatus('running'); setResults({}); setDuration(null); setTotal(null);
     try {
-      const res = await fetch('/api/scrape', {
+      const res = await fetch('/api/cron/scrape', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
         body: JSON.stringify({ sources: selected }),
       });
-      if (res.status === 401) { setError('Wrong secret — check SCRAPE_SECRET in .env.local'); setStatus('error'); return; }
-      const data = await res.json();
-      setResults(data.results ?? {}); setDuration(data.duration_ms); setTotal(data.total); setStatus('done');
+      if (res.status === 401) { setError('Wrong secret — check CRON_SECRET in .env.local'); setStatus('error'); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.error === 'string' && data.error ? data.error : `Request failed (HTTP ${res.status})`);
+        setStatus('error');
+        return;
+      }
+      const mapped: Record<string, ScrapeResult> = {};
+      let sum = 0;
+      for (const [k, r] of Object.entries((data.results ?? {}) as Record<string, { ok: boolean; count: number; error?: string }>)) {
+        mapped[k] = { success: r.ok, count: r.count, error: r.error };
+        sum += r.count ?? 0;
+      }
+      setResults(mapped); setDuration(data.durationMs ?? null); setTotal(sum); setStatus('done');
     } catch (err) { setError(String(err)); setStatus('error'); }
   };
 
@@ -64,7 +78,7 @@ export default function ScrapeAdminPage() {
           </div>
           <h1 className="text-3xl font-black text-white mb-2 tracking-tight">Scraper</h1>
           <p className="text-zinc-600 text-sm leading-relaxed">
-            Pull live hackathons from all platforms into Supabase. Takes ~30–60 seconds.
+            Pull live hackathons from all platforms into the database. Takes ~30–60 seconds.
           </p>
         </motion.div>
 
@@ -86,7 +100,7 @@ export default function ScrapeAdminPage() {
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && run()}
-              placeholder="paste SCRAPE_SECRET here…"
+              placeholder="paste CRON_SECRET here…"
               className="flex-1 bg-transparent text-white text-sm outline-none placeholder-zinc-800 font-mono"
             />
             {secret && (
@@ -292,8 +306,8 @@ export default function ScrapeAdminPage() {
               style={{ background: '#000', border: '1px solid rgba(255,255,255,0.07)' }}>
               <p className="text-zinc-700 mb-2">{'# run daily at 6am UTC'}</p>
               <p className="text-zinc-400">curl -X POST \</p>
-              <p className="text-zinc-400 pl-4">https://hackathon-hub-ten.vercel.app/api/scrape \</p>
-              <p className="text-zinc-400 pl-4">{'-H "Authorization: Bearer $SCRAPE_SECRET" \\'}</p>
+              <p className="text-zinc-400 pl-4">https://hackathon-hub-ten.vercel.app/api/cron/scrape \</p>
+              <p className="text-zinc-400 pl-4">{'-H "Authorization: Bearer $CRON_SECRET" \\'}</p>
               <p className="text-zinc-400 pl-4">{'-H "Content-Type: application/json" \\'}</p>
               <p className="text-zinc-400 pl-4">{"-d '{}'"}</p>
             </div>

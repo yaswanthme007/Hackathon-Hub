@@ -9,7 +9,9 @@ import SkeletonCard from '@/components/SkeletonCard';
 import SearchBar from '@/components/SearchBar';
 import FilterBar from '@/components/FilterBar';
 import AnimatedNumber from '@/components/AnimatedNumber';
-import { Hackathon, FilterMode, SortBy, DeadlineFilter } from '@/types';
+import { Hackathon, FilterMode, SortBy, DeadlineFilter, Stage } from '@/types';
+import type { PipelineResponse } from '@/lib/pipeline/queries';
+import { stageToOldStatus, oldStatusToStage, canToggle } from '@/lib/compat';
 import { AlertCircle, ArrowRight, Trophy, Globe, Sparkles, Zap, X, Loader2, LayoutGrid } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -86,6 +88,7 @@ export default function HomePage() {
   const { data: session } = useSession();
   const [hackathons, setHackathons] = useState<Hackathon[]>([]);
   const [userStatusMap, setUserStatusMap] = useState<Record<string, 'registered' | 'shortlisted'>>({});
+  const [stageMap, setStageMap] = useState<Record<string, Stage>>({});
   const [search, setSearch] = useState('');
   const [activeTag, setActiveTag] = useState('');
   const [mode, setMode] = useState<FilterMode>('all');
@@ -118,7 +121,7 @@ export default function HomePage() {
       setHackathons((prev) => append ? [...prev, ...items] : items);
       setTotal(data.total || 0);
     } catch {
-      setError('Could not load hackathons. Make sure Supabase is configured.');
+      setError('Could not load hackathons. Please try again shortly.');
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -143,14 +146,25 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!session?.user) { setUserStatusMap({}); return; }
-    fetch('/api/user/status')
+    fetch('/api/me/listings')
       .then((r) => r.json())
-      .then((d) => setUserStatusMap(d.statusMap || {}))
+      .then((d: PipelineResponse) => {
+        const map: Record<string, 'registered' | 'shortlisted'> = {};
+        const stages: Record<string, Stage> = {};
+        for (const it of d.items || []) {
+          stages[it.listing.id] = it.stage;
+          const s = stageToOldStatus(it.stage);
+          if (s) map[it.listing.id] = s;
+        }
+        setUserStatusMap(map);
+        setStageMap(stages);
+      })
       .catch(() => {});
   }, [session]);
 
   const handleStatusChange = useCallback(async (hackathonId: string, status: 'registered' | 'shortlisted' | null) => {
     if (!session?.user) return;
+    if (!canToggle(stageMap[hackathonId])) return;
     const prev = { ...userStatusMap };
     if (status === null) {
       const next = { ...userStatusMap };
@@ -161,12 +175,12 @@ export default function HomePage() {
     }
     try {
       if (status === null) {
-        await fetch('/api/user/status', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hackathon_id: hackathonId }) });
+        await fetch('/api/me/listings', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: hackathonId }) });
       } else {
-        await fetch('/api/user/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hackathon_id: hackathonId, status }) });
+        await fetch('/api/me/listings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: hackathonId, stage: oldStatusToStage(status) }) });
       }
     } catch { setUserStatusMap(prev); }
-  }, [session, userStatusMap]);
+  }, [session, userStatusMap, stageMap]);
 
   const handleTagClick = useCallback((tag: string) => {
     setSearch('');

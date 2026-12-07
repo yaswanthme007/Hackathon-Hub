@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Link2, PenLine, Loader2, Globe, Building2, Sparkles } from 'lucide-react';
 import { UserTrackedHackathon, ApplicationStatus } from '@/types';
+import { applicationStatusToStage } from '@/lib/compat';
 
 interface Props {
   open: boolean;
@@ -125,18 +126,47 @@ export default function AddHackathonModal({ open, onClose, onSaved }: Props) {
     setSaving(true);
     setSaveError('');
     try {
-      const res = await fetch('/api/user/tracked', {
+      const toIso = (d: string) => (d ? new Date(d).toISOString() : null);
+      const res = await fetch('/api/me/manual-listing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form,
-          registration_deadline: form.registration_deadline || null,
-          end_date:              form.end_date || null,
+          title: form.title.trim(),
+          ...(form.url.trim() ? { url: form.url.trim() } : {}),
+          organizer: form.organizer || null,
+          prizeText: form.prize_amount || null,
+          mode: form.mode,
+          location: form.location || null,
+          registrationDeadline: toIso(form.registration_deadline),
+          endsAt: toIso(form.end_date),
+          stage: applicationStatusToStage(form.application_status),
         }),
       });
       const data = await res.json();
       if (!res.ok) { setSaveError(data.error || 'Failed to save'); return; }
-      onSaved(data.data);
+      const now = new Date().toISOString();
+      onSaved({
+        id: data.listingId,
+        user_id: '',
+        title: form.title.trim(),
+        url: form.url.trim() || null,
+        organizer: form.organizer || null,
+        platform: data.linkedExisting ? form.platform : 'manual',
+        registration_deadline: toIso(form.registration_deadline),
+        start_date: null,
+        end_date: toIso(form.end_date),
+        prize_amount: form.prize_amount || null,
+        mode: form.mode,
+        location: form.location || null,
+        tags: [],
+        description: null,
+        image_url: null,
+        application_status: form.application_status,
+        chat_links: [],
+        notes: null,
+        created_at: now,
+        updated_at: now,
+      });
       setForm(EMPTY);
       setUrlInput('');
       setUrlFetched(false);
