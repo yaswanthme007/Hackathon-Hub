@@ -7,6 +7,7 @@ import {
   MapPin, Clock,
 } from 'lucide-react';
 import { UserTrackedHackathon, ChatLink, ApplicationStatus } from '@/types';
+import { applicationStatusToStage } from '@/lib/compat';
 import { differenceInDays, isPast } from 'date-fns';
 import ApplicationPipeline from './ApplicationPipeline';
 import ChatLinksPanel from './ChatLinksPanel';
@@ -28,6 +29,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   kaggle:      'Kaggle',
   lablab:      'LabLab',
   other:       'External',
+  manual:      'Manual',
 };
 
 const cardVariants = {
@@ -52,10 +54,10 @@ export default function TrackedHackathonCard({ item, index, onDelete, onUpdate }
     onUpdate(item.id, { application_status: status });
     setSaving(true);
     try {
-      await fetch(`/api/user/tracked/${item.id}`, {
+      await fetch(`/api/me/listings/${item.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ application_status: status }),
+        body: JSON.stringify({ stage: applicationStatusToStage(status) }),
       });
     } finally { setSaving(false); }
   }, [item.id, onUpdate]);
@@ -64,10 +66,10 @@ export default function TrackedHackathonCard({ item, index, onDelete, onUpdate }
     onUpdate(item.id, { chat_links: links });
     setSaving(true);
     try {
-      await fetch(`/api/user/tracked/${item.id}`, {
+      await fetch(`/api/me/listings/${item.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_links: links }),
+        body: JSON.stringify({ chatLinks: links }),
       });
     } finally { setSaving(false); }
   }, [item.id, onUpdate]);
@@ -75,9 +77,13 @@ export default function TrackedHackathonCard({ item, index, onDelete, onUpdate }
   const handleDelete = useCallback(async () => {
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setDeleting(true);
-    await fetch(`/api/user/tracked/${item.id}`, { method: 'DELETE' });
+    if (item.platform === 'manual') {
+      await fetch(`/api/me/manual-listing/${item.id}`, { method: 'DELETE' });
+    } else {
+      await fetch('/api/me/listings', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: item.id }) });
+    }
     onDelete(item.id);
-  }, [item.id, onDelete, confirmDelete]);
+  }, [item.id, item.platform, onDelete, confirmDelete]);
 
   const platformLabel = PLATFORM_LABELS[item.platform] || item.platform || 'External';
 

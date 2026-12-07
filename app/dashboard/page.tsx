@@ -9,21 +9,15 @@ import HackathonCard from '@/components/HackathonCard';
 import TrackedHackathonCard from '@/components/TrackedHackathonCard';
 import AddHackathonModal from '@/components/AddHackathonModal';
 import SkeletonCard from '@/components/SkeletonCard';
-import { UserStats, Hackathon, ChatLink, UserTrackedHackathon } from '@/types';
+import { UserStats, ChatLink, UserTrackedHackathon, UserHackathonRow } from '@/types';
+import type { PipelineResponse } from '@/lib/pipeline/queries';
+import { pipelineToDashboard, canToggle, oldStatusToStage } from '@/lib/compat';
 import {
   Loader2, Bookmark, CheckCircle, Zap, ArrowRight,
   Trophy, Star, Flame, Target, Plus, PlusCircle,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-
-interface UserHackathonRow {
-  status: string;
-  hackathon_id: string;
-  chat_links: ChatLink[];
-  created_at: string;
-  hackathons: Hackathon;
-}
 
 type DashTab = 'registered' | 'shortlisted' | 'tracked';
 
@@ -134,18 +128,19 @@ export default function DashboardPage() {
   const loadData = useCallback(() => {
     if (!session) return;
     setLoading(true);
-    fetch('/api/user/stats')
+    fetch('/api/me/listings')
       .then((r) => r.json())
-      .then((d) => {
-        setStats(d.stats || { registered: 0, shortlisted: 0, tracked: 0, total: 0 });
-        setRegistered(d.registered || []);
-        setShortlisted(d.shortlisted || []);
-        setTracked(d.tracked || []);
+      .then((p: PipelineResponse) => {
+        const d = pipelineToDashboard(p);
+        setStats(d.stats);
+        setRegistered(d.registered);
+        setShortlisted(d.shortlisted);
+        setTracked(d.tracked);
 
         const statusMap: Record<string, 'registered' | 'shortlisted'> = {};
         const linksMap:  Record<string, ChatLink[]> = {};
-        [...(d.registered || []), ...(d.shortlisted || [])].forEach((row: UserHackathonRow) => {
-          statusMap[row.hackathon_id] = row.status as 'registered' | 'shortlisted';
+        [...d.registered, ...d.shortlisted].forEach((row: UserHackathonRow) => {
+          statusMap[row.hackathon_id] = row.status;
           linksMap[row.hackathon_id]  = row.chat_links || [];
         });
         setUserStatusMap(statusMap);
@@ -159,6 +154,8 @@ export default function DashboardPage() {
 
   const handleStatusChange = useCallback(async (hackathonId: string, newStatus: 'registered' | 'shortlisted' | null) => {
     if (!session) return;
+    // rows on these lists are only ever saved/applied, so toggling is always allowed
+    if (!canToggle(newStatus === null ? 'saved' : oldStatusToStage(newStatus))) return;
     const prev = { ...userStatusMap };
     if (newStatus === null) {
       const next = { ...userStatusMap };
@@ -177,9 +174,9 @@ export default function DashboardPage() {
     }
     try {
       if (newStatus === null) {
-        await fetch('/api/user/status', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hackathon_id: hackathonId }) });
+        await fetch('/api/me/listings', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: hackathonId }) });
       } else {
-        await fetch('/api/user/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hackathon_id: hackathonId, status: newStatus }) });
+        await fetch('/api/me/listings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: hackathonId, stage: oldStatusToStage(newStatus) }) });
       }
     } catch { setUserStatusMap(prev); }
   }, [session, userStatusMap]);
@@ -188,10 +185,10 @@ export default function DashboardPage() {
     setChatLinksMap((m) => ({ ...m, [hackathonId]: links }));
     setSavingChatFor(hackathonId);
     try {
-      await fetch('/api/user/chat-links', {
+      await fetch(`/api/me/listings/${hackathonId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hackathon_id: hackathonId, chat_links: links }),
+        body: JSON.stringify({ chatLinks: links }),
       });
     } finally { setSavingChatFor(null); }
   }, []);
