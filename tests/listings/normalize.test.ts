@@ -26,6 +26,12 @@ describe('parsePrizeUsd', () => {
     expect(parsePrizeUsd('Swag + goodies')).toBeNull();
     expect(parsePrizeUsd(null)).toBeNull();
   });
+  it('word boundary and zero rounding', () => {
+    expect(parsePrizeUsd('Top performers 500')).toBeNull();
+    expect(parsePrizeUsd('Winners 1000')).toBeNull();
+    expect(parsePrizeUsd('₹500')).toBeNull();
+    expect(parsePrizeUsd('Rs. 1,00,000')).toBe(1200);
+  });
 });
 
 describe('contentHash', () => {
@@ -56,6 +62,24 @@ describe('diffListing', () => {
     const r = diffListing(stored, { ...base, winnersAnnounced: true });
     expect(r.changes).toEqual([{ field: 'winners_announced', kind: 'results_posted', old: 'false', new: 'true' }]);
     expect(r.patch.winnersAnnounced).toBe(true);
+  });
+  it('zero participants / empty tags do not overwrite stored', () => {
+    const s = { ...stored, participants: 50, tags: ['ai'] } as unknown as Listing;
+    const r = diffListing(s, { ...base, participants: 0, tags: [] });
+    expect('participants' in r.patch).toBe(false);
+    expect('tags' in r.patch).toBe(false);
+  });
+  it('zero participants fills when stored is not positive', () => {
+    const s = { ...stored, participants: null, tags: [] } as unknown as Listing;
+    const r = diffListing(s, { ...base, participants: 0, tags: ['x'] });
+    expect(r.patch.participants).toBe(0);
+    expect(r.patch.tags).toEqual(['x']);
+  });
+  it('first fill of null deadline: patch, no change row', () => {
+    const s = { ...stored, registrationDeadline: null } as unknown as Listing;
+    const r = diffListing(s, base);
+    expect(r.changes).toEqual([]);
+    expect(r.patch.registrationDeadline).toEqual(base.registrationDeadline);
   });
   it('plain fields go to patch only', () => {
     const r = diffListing(stored, { ...base, title: 'New', description: 'nd', participants: 50 });

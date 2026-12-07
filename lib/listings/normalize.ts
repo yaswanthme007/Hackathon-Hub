@@ -30,10 +30,13 @@ export function contentHash(l: ListingInput): string {
 export function parsePrizeUsd(text: string | null): number | null {
   if (!text) return null;
   const toNum = (s: string) => parseFloat(s.replace(/,/g, ''));
-  const usd = text.match(/(?:\$|USD\s*)\s*(\d[\d,]*(?:\.\d+)?)/i);
+  const usd = text.match(/(?:\$|\bUSD\b)\s*(\d[\d,]*(?:\.\d+)?)/i);
   if (usd) return Math.round(toNum(usd[1]));
-  const inr = text.match(/(?:₹|INR|Rs\.?)\s*(\d[\d,]*(?:\.\d+)?)/i);
-  if (inr) return Math.round(toNum(inr[1]) / INR_PER_USD / 100) * 100;
+  const inr = text.match(/(?:₹|\bINR\b|\bRs\b\.?)\s*(\d[\d,]*(?:\.\d+)?)/i);
+  if (inr) {
+    const v = Math.round(toNum(inr[1]) / INR_PER_USD / 100) * 100;
+    return v > 0 ? v : null;
+  }
   return null;
 }
 
@@ -52,9 +55,14 @@ export function diffListing(stored: Listing, incoming: ListingInput): { patch: P
   for (const k of plain) {
     const nv = incoming[k];
     if (nv === null || nv === undefined) continue;
+    // 0 participants means "unknown" when we already have a positive stored value
+    if (k === 'participants' && nv === 0 && (stored.participants ?? 0) > 0) continue;
     if (stored[k] !== nv) patch[k] = nv;
   }
-  if (JSON.stringify(stored.tags ?? []) !== JSON.stringify(incoming.tags)) patch.tags = incoming.tags;
+  const storedTags = stored.tags ?? [];
+  // empty incoming tags mean "unknown" when stored tags exist
+  const tagsUnknown = incoming.tags.length === 0 && storedTags.length > 0;
+  if (!tagsUnknown && JSON.stringify(storedTags) !== JSON.stringify(incoming.tags)) patch.tags = incoming.tags;
 
   const dates = [
     ['registrationDeadline', 'registration_deadline'],
