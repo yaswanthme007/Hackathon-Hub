@@ -3,7 +3,7 @@
 Use placeholders below; never commit real values.
 
 ## 1. Google OAuth client
-`AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` do not exist yet. In Google Cloud Console create an OAuth 2.0 Web client and add the authorized redirect URI:
+`AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`: the code falls back to the old `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` already in Vercel, so the existing OAuth client works if its redirect URI matches. Only if it doesn't exist anymore: In Google Cloud Console create an OAuth 2.0 Web client and add the authorized redirect URI:
 
 `https://<vercel-domain>/api/auth/callback/google`
 

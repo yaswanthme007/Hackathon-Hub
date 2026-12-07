@@ -22,7 +22,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     accountsTable: accounts,
     verificationTokensTable: verificationTokens,
   }),
-  providers: [Google],
+  providers: [
+    // AUTH_GOOGLE_* is the Auth.js v5 name; GOOGLE_CLIENT_* is the name the
+    // pre-v2 deployment already has in Vercel (same OAuth client, same callback path).
+    Google({
+      clientId: process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET ?? process.env.GOOGLE_CLIENT_SECRET,
+    }),
+  ],
   session: { strategy: 'jwt' },
   callbacks: {
     signIn({ user, profile }) {

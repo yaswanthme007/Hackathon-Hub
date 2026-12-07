@@ -19,7 +19,7 @@ Personal hackathon tracker: listings, problem-statement analysis, past winners, 
 3. Write phase 1 plan (rounds + reminders; Vercel Schedules hourly tick).
 
 ## Blockers
-- Google OAuth client credentials (AUTH_GOOGLE_ID/SECRET) not created.
+- Vercel prod env set (DB, AUTH_SECRET, CRON_SECRET, ALLOWED_EMAILS); Google sign-in reuses old GOOGLE_CLIENT_* — verify after deploy; old Supabase/SCRAPE_SECRET/NEXTAUTH_* vars still in Vercel (owner to delete).
 - Vercel env vars not set; cron-job.org account for /api/health monitor.
 - Decision: Unstop returns 403 (excluded by default).
 - Lint: 6 pre-existing UI errors (set-state-in-effect etc.) — fix in phase 5 UI redesign.
