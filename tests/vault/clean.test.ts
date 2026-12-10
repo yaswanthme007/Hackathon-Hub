@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  cleanVault, cleanVaultRecord, normalizeCompany, parseHackathonDates, safeLink, isSuspectFirst, type RawVaultRecord,
+  cleanVault, cleanVaultRecord, prunePlan, normalizeCompany, parseHackathonDates, safeLink, isSuspectFirst, type RawVaultRecord,
 } from '@/lib/vault/clean';
 import sample from './__fixtures__/vault-sample.json';
 
@@ -97,6 +97,18 @@ describe('cleanVault (fixture)', () => {
 });
 
 const ROOT = path.resolve(__dirname, '../..');
+describe('prunePlan', () => {
+  it('guards empty and shrinking sets', () => {
+    expect(prunePlan(0, 3177)).toBe('empty');
+    expect(prunePlan(0, 3177, true)).toBe('empty');
+    expect(prunePlan(0, 0)).toBe('empty');
+    expect(prunePlan(1000, 3177)).toBe('shrink');
+    expect(prunePlan(1000, 3177, true)).toBe('ok');
+    expect(prunePlan(3177, 3177)).toBe('ok');
+    expect(prunePlan(3177, 0)).toBe('ok');
+  });
+});
+
 const FULL = [process.env.VAULT_SEED_PATH, path.join(ROOT, '..', 'hackvault', 'data', 'projects_seed.json'), path.join(ROOT, '..', '..', 'hackvault', 'data', 'projects_seed.json')]
   .filter((p): p is string => !!p)
   .find((p) => existsSync(p)) ?? '';

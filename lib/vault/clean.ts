@@ -153,3 +153,10 @@ export function cleanVault(raws: RawVaultRecord[]): { rows: NewPastProject[]; dr
   }
   return { rows, dropped, suspect: rows.filter((r) => r.suspectPlace).length };
 }
+
+/** Guard for seed --prune: never write/prune from an empty set, or one that would shrink the vault below 50%. */
+export function prunePlan(cleanCount: number, existingCount: number, force = false): 'ok' | 'empty' | 'shrink' {
+  if (cleanCount === 0) return 'empty';
+  if (!force && existingCount > 0 && cleanCount < existingCount * 0.5) return 'shrink';
+  return 'ok';
+}

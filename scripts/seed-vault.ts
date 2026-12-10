@@ -1,5 +1,5 @@
 /* Imports the HackVault dataset into past_projects.
- * Usage: tsx scripts/seed-vault.ts [path] (--test | --prod) [--prune]
+ * Usage: tsx scripts/seed-vault.ts [path] (--test | --prod) [--prune [--force-prune]]
  * --test -> TEST_DATABASE_URL, --prod -> DATABASE_URL_UNPOOLED. --prune deletes vault rows not in the cleaned set.
  * Default path: <repo root>/../hackvault/data/projects_seed.json. Prints counts only. */
 import { existsSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
 import { sql, and, eq, notInArray } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
-import { cleanVault, type RawVaultRecord } from '../lib/vault/clean';
+import { cleanVault, prunePlan, type RawVaultRecord } from '../lib/vault/clean';
 
 config({ path: '.env.local', quiet: true });
 
@@ -18,8 +18,9 @@ const args = process.argv.slice(2);
 const test = args.includes('--test');
 const prod = args.includes('--prod');
 const prune = args.includes('--prune');
+const force = args.includes('--force-prune');
 if (test === prod) {
-  console.error('usage: tsx scripts/seed-vault.ts [path] (--test | --prod) [--prune]');
+  console.error('usage: tsx scripts/seed-vault.ts [path] (--test | --prod) [--prune [--force-prune]]');
   process.exit(1);
 }
 const ROOT = path.resolve(__dirname, '..');
@@ -34,6 +35,14 @@ async function main() {
   const raws = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as RawVaultRecord[];
   const { rows, dropped, suspect } = cleanVault(raws);
   const ex = (c: string) => sql.raw(`excluded.${c}`);
+  const [{ n: existing }] = (await db.execute(sql`select count(*)::int as n from past_projects where origin = 'vault'`)).rows as { n: number }[];
+  const plan = prunePlan(rows.length, existing, force);
+  if (plan === 'empty' || (prune && plan === 'shrink')) {
+    console.error(plan === 'empty'
+      ? '[seed-vault] cleaned set is empty; refusing to write'
+      : `[seed-vault] refusing to prune: cleaned=${rows.length} existing=${existing} (<50%); pass --force-prune to override`);
+    process.exit(1);
+  }
   console.log(`[seed-vault] target=${test ? 'test' : 'prod'}`);
   for (let i = 0; i < rows.length; i += BATCH) {
     await db.insert(t).values(rows.slice(i, i + BATCH)).onConflictDoUpdate({
