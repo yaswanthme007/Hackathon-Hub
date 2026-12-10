@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Navbar from '@/components/Navbar';
 import StatsPanel from '@/components/StatsPanel';
 import HackathonCard from '@/components/HackathonCard';
 import TrackedHackathonCard from '@/components/TrackedHackathonCard';
@@ -222,7 +221,6 @@ export default function DashboardPage() {
   if (!session) {
     return (
       <div className="min-h-screen" style={{ background: '#07070f' }}>
-        <Navbar />
         <div className="flex flex-col items-center justify-center min-h-[88vh] gap-7 px-4">
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
@@ -272,7 +270,6 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen noise" style={{ background: '#07070f' }}>
-      <Navbar />
 
       {/* Dashboard header */}
       <div className="relative pt-20 pb-10 overflow-hidden" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
