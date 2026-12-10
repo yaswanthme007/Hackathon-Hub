@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey,
-  text, timestamp, unique, uuid,
+  boolean, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, real,
+  smallint, text, timestamp, unique, uuid,
 } from 'drizzle-orm/pg-core';
 import type { AdapterAccountType } from 'next-auth/adapters';
 
@@ -57,6 +57,9 @@ export const changeKindEnum = pgEnum('change_kind', [
   'deadline_moved', 'round_added', 'results_posted', 'cancelled',
 ]);
 
+// NOTE: generated `search` expressions below call immutable_array_to_string(text[], text),
+// a SQL function created by hand in drizzle/0000 (array_to_string is only STABLE).
+// Any migration regenerating them must keep that helper available.
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 // ---- listings ----
@@ -132,6 +135,7 @@ export const listingChanges = pgTable(
     field: text('field').notNull(),
     old: text('old'),
     new: text('new'),
+    milestoneId: uuid('milestone_id').references(() => milestones.id, { onDelete: 'set null' }),
     kind: changeKindEnum('kind').notNull(),
     detectedAt: timestamp('detected_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -157,6 +161,187 @@ export const heartbeats = pgTable('heartbeats', {
   lastError: text('last_error'),
   durationMs: integer('duration_ms'),
 });
+
+// ---- enums (v2) ----
+export const milestoneKindEnum = pgEnum('milestone_kind', ['registration', 'submission', 'round', 'results', 'other']);
+export const milestoneOriginEnum = pgEnum('milestone_origin', ['scraped', 'ai', 'user']);
+export const notifTypeEnum = pgEnum('notif_type', ['reminder', 'deadline_changed', 'new_round', 'results', 'digest']);
+export const notifChannelEnum = pgEnum('notif_channel', ['push', 'email', 'inbox']);
+export const notifStatusEnum = pgEnum('notif_status', ['pending', 'sending', 'sent', 'failed', 'skipped']);
+export const emailModeEnum = pgEnum('email_mode', ['digest', 'important']);
+export const pastOriginEnum = pgEnum('past_origin', ['vault', 'devfolio', 'unstop', 'official', 'user']);
+
+// ---- milestones ----
+// user_id null = shared/scraped; set = user's private milestone. Plain unique index on
+// (listing_id, external_key): NULL external_keys are distinct in Postgres, so many user rows allowed.
+export const milestones = pgTable(
+  'milestones',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    kind: milestoneKindEnum('kind').notNull(),
+    name: text('name').notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    tz: text('tz').notNull().default('Asia/Kolkata'),
+    isEstimated: boolean('is_estimated').notNull().default(false),
+    origin: milestoneOriginEnum('origin').notNull(),
+    externalKey: text('external_key'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('milestones_listing_external_key_uq').on(t.listingId, t.externalKey),
+    index('milestones_due_at_idx').on(t.dueAt),
+    index('milestones_user_idx').on(t.userId),
+  ],
+);
+
+export const userMilestoneDone = pgTable(
+  'user_milestone_done',
+  {
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    milestoneId: uuid('milestone_id').notNull().references(() => milestones.id, { onDelete: 'cascade' }),
+    doneAt: timestamp('done_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.milestoneId] })],
+);
+
+// ---- notification prefs / push / outbox ----
+export const notificationPrefs = pgTable('notification_prefs', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  tz: text('tz').notNull().default('Asia/Kolkata'),
+  offsetsMin: integer('offsets_min').array().notNull().default(sql`'{4320,1440,180}'::int[]`),
+  push: boolean('push').notNull().default(true),
+  email: boolean('email').notNull().default(false),
+  emailMode: emailModeEnum('email_mode').notNull().default('important'),
+  quietStart: smallint('quiet_start'),
+  quietEnd: smallint('quiet_end'),
+  digestHour: smallint('digest_hour').notNull().default(8),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    failCount: integer('fail_count').notNull().default(0),
+    lastOkAt: timestamp('last_ok_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    milestoneId: uuid('milestone_id').references(() => milestones.id, { onDelete: 'cascade' }),
+    type: notifTypeEnum('type').notNull(),
+    channel: notifChannelEnum('channel').notNull(),
+    dedupeKey: text('dedupe_key').notNull().unique(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    url: text('url').notNull(),
+    sendAfter: timestamp('send_after', { withTimezone: true }).notNull(),
+    dueAtSnapshot: timestamp('due_at_snapshot', { withTimezone: true }),
+    status: notifStatusEnum('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('notifications_status_send_after_idx').on(t.status, t.sendAfter),
+    index('notifications_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+export const apiTokens = pgTable('api_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ---- past winners ----
+export const pastProjects = pgTable(
+  'past_projects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    uid: text('uid').notNull().unique(),
+    origin: pastOriginEnum('origin').notNull(),
+    sourceUrl: text('source_url'),
+    hackathonName: text('hackathon_name'),
+    hackathonUrl: text('hackathon_url'),
+    company: text('company'),
+    year: integer('year'),
+    place: integer('place'),
+    prizeLabel: text('prize_label'),
+    track: text('track'),
+    category: text('category'),
+    suspectPlace: boolean('suspect_place').notNull().default(false),
+    domain: text('domain'),
+    themes: text('themes').array().notNull().default(sql`'{}'::text[]`),
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    usesAi: boolean('uses_ai'),
+    title: text('title').notNull(),
+    tagline: text('tagline'),
+    team: text('team').array().notNull().default(sql`'{}'::text[]`),
+    teamSize: integer('team_size'),
+    github: text('github'),
+    demo: text('demo'),
+    video: text('video'),
+    // relies on immutable_array_to_string from drizzle/0000
+    search: tsvector('search').generatedAlwaysAs(
+      sql`setweight(to_tsvector('english', coalesce(title,'')),'A') || setweight(to_tsvector('english', coalesce(tagline,'') || ' ' || coalesce(hackathon_name,'') || ' ' || coalesce(company,'')),'B') || setweight(to_tsvector('english', immutable_array_to_string(tags,' ') || ' ' || immutable_array_to_string(themes,' ') || ' ' || coalesce(domain,'')),'C')`,
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('past_projects_search_gin').using('gin', t.search),
+    index('past_projects_tags_gin').using('gin', t.tags),
+    index('past_projects_year_idx').on(t.year),
+  ],
+);
+
+export const psMatches = pgTable(
+  'ps_matches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    problemStatementId: uuid('problem_statement_id'), // FK added when problem_statements exists
+    pastProjectId: uuid('past_project_id').notNull().references(() => pastProjects.id, { onDelete: 'cascade' }),
+    score: real('score').notNull(),
+    rank: integer('rank').notNull(),
+    why: text('why'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('ps_matches_listing_project_uq').on(t.listingId, t.pastProjectId),
+    index('ps_matches_listing_rank_idx').on(t.listingId, t.rank),
+  ],
+);
+
+export const matchRequests = pgTable(
+  'match_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('match_requests_user_created_idx').on(t.userId, t.createdAt)],
+);
 
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
