@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "capture-fixtures": "tsx scripts/capture-fixtures.ts"
+    "capture-fixtures": "tsx scripts/capture-fixtures.ts",
+    "db:seed-vault": "tsx scripts/seed-vault.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
