@@ -45,7 +45,7 @@ export async function getPipeline(userId: string): Promise<PipelineResponse> {
 }
 
 /** A listing is visible if it is scraped, or manual and created by this user. */
-async function isVisible(userId: string, listingId: string): Promise<boolean> {
+export async function isVisible(userId: string, listingId: string): Promise<boolean> {
   if (!isUuid(listingId)) return false;
   const rows = await db
     .select({ id: listings.id })
