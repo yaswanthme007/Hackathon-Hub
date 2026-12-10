@@ -1,11 +1,13 @@
-/* Imports the HackVault dataset into past_projects. Usage: tsx scripts/seed-vault.ts [path] [--test]
- * --test -> TEST_DATABASE_URL, else DATABASE_URL_UNPOOLED. Prints counts only. */
-import { readFileSync } from 'node:fs';
+/* Imports the HackVault dataset into past_projects.
+ * Usage: tsx scripts/seed-vault.ts [path] (--test | --prod) [--prune]
+ * --test -> TEST_DATABASE_URL, --prod -> DATABASE_URL_UNPOOLED. --prune deletes vault rows not in the cleaned set.
+ * Default path: <repo root>/../hackvault/data/projects_seed.json. Prints counts only. */
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config } from 'dotenv';
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
-import { sql } from 'drizzle-orm';
+import { sql, and, eq, notInArray } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
 import { cleanVault, type RawVaultRecord } from '../lib/vault/clean';
 
@@ -14,7 +16,15 @@ config({ path: '.env.local', quiet: true });
 const BATCH = 500;
 const args = process.argv.slice(2);
 const test = args.includes('--test');
-const file = path.resolve(args.find((a) => !a.startsWith('--')) ?? '../hackvault/data/projects_seed.json');
+const prod = args.includes('--prod');
+const prune = args.includes('--prune');
+if (test === prod) {
+  console.error('usage: tsx scripts/seed-vault.ts [path] (--test | --prod) [--prune]');
+  process.exit(1);
+}
+const ROOT = path.resolve(__dirname, '..');
+const DEFAULTS = [path.join(ROOT, '..', 'hackvault', 'data', 'projects_seed.json'), path.join(ROOT, '..', '..', 'hackvault', 'data', 'projects_seed.json')]; // repo, or worktree under wt/
+const file = path.resolve(args.find((a) => !a.startsWith('--')) ?? DEFAULTS.find((p) => existsSync(p)) ?? DEFAULTS[0]);
 const url = test ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL_UNPOOLED;
 if (!url) throw new Error(test ? 'TEST_DATABASE_URL is not set' : 'DATABASE_URL_UNPOOLED is not set');
 
@@ -24,6 +34,7 @@ async function main() {
   const raws = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as RawVaultRecord[];
   const { rows, dropped, suspect } = cleanVault(raws);
   const ex = (c: string) => sql.raw(`excluded.${c}`);
+  console.log(`[seed-vault] target=${test ? 'test' : 'prod'}`);
   for (let i = 0; i < rows.length; i += BATCH) {
     await db.insert(t).values(rows.slice(i, i + BATCH)).onConflictDoUpdate({
       target: t.uid,
@@ -36,9 +47,15 @@ async function main() {
       },
     });
   }
+  if (prune) {
+    const gone = await db.delete(t)
+      .where(and(eq(t.origin, 'vault'), notInArray(t.uid, rows.map((r) => r.uid))))
+      .returning({ id: t.id });
+    console.log(`[seed-vault] pruned=${gone.length}`);
+  }
   const res = await db.execute(sql`select count(*)::int as total, count(*) filter (where suspect_place)::int as suspect from past_projects where origin = 'vault'`);
   const c = (res.rows as { total: number; suspect: number }[])[0];
-  console.log(`[seed-vault] target=${test ? 'test' : 'prod'} input=${raws.length} rows=${rows.length} dropped=${dropped} suspect=${suspect}`);
+  console.log(`[seed-vault] input=${raws.length} rows=${rows.length} dropped=${dropped} suspect=${suspect}`);
   console.log(`[seed-vault] db vault rows=${c.total} suspect=${c.suspect}`);
 }
 

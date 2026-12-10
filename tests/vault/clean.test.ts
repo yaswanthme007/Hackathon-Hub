@@ -77,8 +77,16 @@ describe('cleanVault (fixture)', () => {
     expect(uids).toContain('dp-22318-daryaft'); // 1st beats unplaced
     expect(uids).not.toContain('dp-25024-daryaft');
     expect(uids).toContain('dp-20856-pixie-ai-dw8l0h'); // 2nd beats unplaced
-    expect(uids).toContain('dp-8236-justicebot'); // tie keeps first
+    expect(uids).toContain('dp-8236-justicebot'); // tie on place and richness keeps first
     expect(uids).not.toContain('dp-6293-justicebot');
+  });
+  it('breaks place ties by richer record, then first seen', () => {
+    const base = { project: 'Twin', team: 'A B', place: '' };
+    const poor = { ...base, uid: 'poor' };
+    const rich = { ...base, uid: 'rich', github: 'https://github.com/a/b', video: 'https://youtu.be/x' };
+    expect(cleanVault([poor, rich]).rows.map((r) => r.uid)).toEqual(['rich']);
+    expect(cleanVault([rich, poor]).rows.map((r) => r.uid)).toEqual(['rich']);
+    expect(cleanVault([poor, { ...poor, uid: 'poor2' }]).rows.map((r) => r.uid)).toEqual(['poor']);
   });
   it('counts suspect 1sts among kept rows', () => {
     expect(out.suspect).toBe(2);
@@ -88,8 +96,11 @@ describe('cleanVault (fixture)', () => {
   });
 });
 
-const FULL = path.resolve(__dirname, '../../../../hackvault/data/projects_seed.json');
-describe.skipIf(!existsSync(FULL))('cleanVault (full HackVault file)', () => {
+const ROOT = path.resolve(__dirname, '../..');
+const FULL = [process.env.VAULT_SEED_PATH, path.join(ROOT, '..', 'hackvault', 'data', 'projects_seed.json'), path.join(ROOT, '..', '..', 'hackvault', 'data', 'projects_seed.json')]
+  .filter((p): p is string => !!p)
+  .find((p) => existsSync(p)) ?? '';
+describe.skipIf(!FULL)('cleanVault (full HackVault file)', () => {
   it('reproduces the ANALYSIS.md counts', () => {
     const all = JSON.parse(readFileSync(FULL, 'utf8').replace(/^\uFEFF/, '')) as RawVaultRecord[];
     const out = cleanVault(all);

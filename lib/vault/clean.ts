@@ -119,6 +119,11 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Lower place number wins; no place is worst. */
 const rank = (p: NewPastProject) => p.place ?? 99;
+/** Tie-break: more non-empty github/demo/video/tags/team wins. */
+const richness = (p: NewPastProject) =>
+  [p.github, p.demo, p.video].filter(Boolean).length + ((p.tags ?? []).length ? 1 : 0) + ((p.team ?? []).length ? 1 : 0);
+const better = (a: NewPastProject, b: NewPastProject) =>
+  rank(a) !== rank(b) ? rank(a) < rank(b) : richness(a) > richness(b);
 
 export function cleanVault(raws: RawVaultRecord[]): { rows: NewPastProject[]; dropped: number; suspect: number } {
   const seen = new Map<string, number>(); // dupe key -> index in rows
@@ -144,7 +149,7 @@ export function cleanVault(raws: RawVaultRecord[]): { rows: NewPastProject[]; dr
       continue;
     }
     dropped++;
-    if (rank(r) < rank(rows[at])) rows[at] = r; // keep the better-placed copy
+    if (better(r, rows[at])) rows[at] = r; // better place, then richer record, then first seen
   }
   return { rows, dropped, suspect: rows.filter((r) => r.suspectPlace).length };
 }
