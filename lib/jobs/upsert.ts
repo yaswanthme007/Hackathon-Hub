@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db as defaultDb } from '@/lib/db';
 import { randomUUID } from 'node:crypto';
 import { listingChanges, listings, milestones } from '@/lib/db/schema';
@@ -15,6 +15,19 @@ function safeNormalize(url: string): string {
   } catch {
     return url;
   }
+}
+
+type MsInsert = ReturnType<typeof deriveMilestones>[number];
+
+// Insert a milestone by looking up the listing id at execution time, so a vanished or
+// concurrently-inserted listing never violates the FK and rolls back the whole batch.
+function insertMilestone(database: Db, source: string, externalId: string, m: MsInsert) {
+  return database.execute(sql`
+    insert into milestones (listing_id, user_id, kind, name, due_at, tz, is_estimated, origin, external_key)
+    select l.id, null, ${m.kind}::milestone_kind, ${m.name}, ${m.dueAt.toISOString()}::timestamptz, ${m.tz ?? 'Asia/Kolkata'},
+           false, 'scraped'::milestone_origin, ${m.externalKey}
+    from listings l where l.source = ${source}::source and l.external_id = ${externalId}
+    on conflict (listing_id, external_key) do nothing`);
 }
 
 export async function upsertListings(
@@ -95,7 +108,7 @@ export async function upsertListings(
       const id = randomUUID();
       const g: unknown[] = [database.insert(listings).values({ ...base, id }).onConflictDoNothing()];
       for (const m of deriveMilestones({ id, registrationDeadline: row.registrationDeadline, endsAt: row.endsAt })) {
-        g.push(database.insert(milestones).values(m).onConflictDoNothing());
+        g.push(insertMilestone(database, row.source, row.externalId, m));
       }
       groups.push(g);
       continue;
@@ -129,12 +142,15 @@ export async function upsertListings(
     for (const m of deriveMilestones(merged)) {
       const ex = msByKey.get(`${stored.id}\u0000${m.externalKey}`);
       if (!ex) {
-        group.push(database.insert(milestones).values(m).onConflictDoNothing());
+        group.push(insertMilestone(database, row.source, row.externalId, m));
         continue;
       }
       if (Math.abs(m.dueAt.getTime() - ex.dueAt.getTime()) < 5 * 60_000) continue;
       group.push(
-        database.update(milestones).set({ dueAt: m.dueAt, updatedAt: now }).where(eq(milestones.id, ex.id)),
+        database.execute(sql`
+          update milestones set due_at = ${m.dueAt.toISOString()}::timestamptz, updated_at = ${now.toISOString()}::timestamptz
+          where external_key = ${m.externalKey} and user_id is null
+            and listing_id = (select id from listings where source = ${row.source}::source and external_id = ${row.externalId})`),
       );
       const f = linkField[m.externalKey!];
       if (changes.some((c) => c.field === f)) linked.set(f, ex.id);

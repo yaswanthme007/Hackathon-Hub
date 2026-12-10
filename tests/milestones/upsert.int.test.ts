@@ -15,7 +15,7 @@ describe.skipIf(!url)('milestone sync in upsert', () => {
   const db = drizzle(neon(url!), { schema });
   const { listings, listingChanges, milestones } = schema;
   const tag = `a2-${Date.now()}`;
-  const ids = [`${tag}-1`, `${tag}-2`, `${tag}-3`];
+  const ids = [1, 2, 3, 4, 5, 6].map((n) => `${tag}-${n}`);
   const row = (id: string, o: Partial<ListingInput> = {}): ListingInput => ({
     source: 'devpost', externalId: id, url: `https://example.com/${id}`, title: 'T', description: null,
     imageUrl: null, organizer: null, prizeText: null, tags: [], mode: 'online', location: null, city: null,
@@ -65,5 +65,32 @@ describe.skipIf(!url)('milestone sync in upsert', () => {
     await upsertListings([row(ids[2], { winnersAnnounced: true })], db);
     const ch = await db.select().from(listingChanges).where(eq(listingChanges.listingId, await lid(ids[2])));
     expect(ch.filter((c) => c.kind === 'results_posted')).toHaveLength(1);
+  });
+
+  it('identical re-upsert: no changes, no duplicate milestones', async () => {
+    const r = row(ids[3], { registrationDeadline: new Date('2031-05-01T00:00:00Z'), endsAt: new Date('2031-05-05T00:00:00Z') });
+    await upsertListings([r], db);
+    const out = await upsertListings([r], db);
+    expect(out.changes).toBe(0);
+    const id = await lid(ids[3]);
+    expect(await db.select().from(milestones).where(eq(milestones.listingId, id))).toHaveLength(2);
+    expect(await db.select().from(listingChanges).where(eq(listingChanges.listingId, id))).toHaveLength(0);
+  });
+
+  it('winners true on first insert writes no results_posted', async () => {
+    await upsertListings([row(ids[4], { winnersAnnounced: true })], db);
+    expect(await db.select().from(listingChanges).where(eq(listingChanges.listingId, await lid(ids[4])))).toHaveLength(0);
+  });
+
+  it('ends_at move updates sub milestone with one linked change', async () => {
+    const e = new Date('2031-06-05T00:00:00Z');
+    await upsertListings([row(ids[5], { endsAt: e })], db);
+    await upsertListings([row(ids[5], { endsAt: new Date(e.getTime() + 3 * DAY) })], db);
+    const id = await lid(ids[5]);
+    const [sub] = await db.select().from(milestones).where(and(eq(milestones.listingId, id), eq(milestones.externalKey, 'sub')));
+    expect(sub.dueAt.getTime()).toBe(e.getTime() + 3 * DAY);
+    const ch = await db.select().from(listingChanges).where(eq(listingChanges.listingId, id));
+    expect(ch).toHaveLength(1);
+    expect(ch[0]).toMatchObject({ kind: 'deadline_moved', milestoneId: sub.id });
   });
 });
