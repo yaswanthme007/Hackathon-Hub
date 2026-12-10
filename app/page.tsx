@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import Navbar from '@/components/Navbar';
 import HackathonCard from '@/components/HackathonCard';
 import SkeletonCard from '@/components/SkeletonCard';
 import SearchBar from '@/components/SearchBar';
@@ -195,7 +194,6 @@ export default function HomePage() {
     <div className="min-h-screen noise" style={{ background: '#000' }}>
       <Spotlight />
       <CursorGlow />
-      <Navbar />
 
       {/* ── Hero ── */}
       <section className="relative min-h-[95vh] flex flex-col items-center justify-center px-4 pt-20 pb-12 overflow-hidden">

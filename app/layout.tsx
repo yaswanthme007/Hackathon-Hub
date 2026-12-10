@@ -1,20 +1,29 @@
-import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Geist, Geist_Mono } from 'next/font/google';
+import { AppShell } from '@/components/shell/AppShell';
 import './globals.css';
 import { Providers } from './providers';
 
-const inter = Inter({ subsets: ['latin'] });
+const geistSans = Geist({ subsets: ['latin'], display: 'swap', variable: '--font-geist-sans' });
+const geistMono = Geist_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-geist-mono' });
 
 export const metadata: Metadata = {
-  title: 'HackathonHub — Discover & Track Hackathons',
-  description: 'Discover hackathons from Devpost, Unstop & HackerEarth. Track your registrations and shortlists.',
+  title: { default: 'HackathonHub', template: '%s · HackathonHub' },
+  description: 'Discover hackathons, track deadlines and learn from similar past winners.',
+};
+
+export const viewport: Viewport = {
+  themeColor: '#09090b',
+  colorScheme: 'dark',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} bg-[#0a0a0f] text-white antialiased min-h-screen`}>
-        <Providers>{children}</Providers>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className="min-h-dvh bg-canvas font-sans text-fg antialiased">
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );

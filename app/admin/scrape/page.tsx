@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Navbar from '@/components/Navbar';
 import { Play, RefreshCw, CheckCircle2, Loader2, Database, Clock, Zap, AlertTriangle, Terminal } from 'lucide-react';
 
 const SOURCES = [
@@ -61,9 +60,8 @@ export default function ScrapeAdminPage() {
 
   return (
     <div className="min-h-screen noise" style={{ background: '#000' }}>
-      <Navbar />
 
-      <main className="max-w-2xl mx-auto px-4 pt-28 pb-24">
+      <main className="max-w-2xl mx-auto px-4 pt-12 pb-24">
 
         {/* Header */}
         <motion.div
