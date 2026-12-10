@@ -1,6 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db as defaultDb } from '@/lib/db';
-import { listingChanges, listings } from '@/lib/db/schema';
+import { randomUUID } from 'node:crypto';
+import { listingChanges, listings, milestones } from '@/lib/db/schema';
+import { deriveMilestones } from '@/lib/milestones/derive';
 import { contentHash, diffListing, normalizeUrl, parsePrizeUsd } from '@/lib/listings/normalize';
 import type { ListingInput } from '@/lib/listings/types';
 import type { Db } from './heartbeat';
@@ -43,6 +45,17 @@ export async function upsertListings(
     }
   }
 
+  // existing shared scraped milestones for stored listings
+  const storedIds = [...existing.values()].map((e) => e.id);
+  const msByKey = new Map<string, typeof milestones.$inferSelect>();
+  for (let i = 0; i < storedIds.length; i += 500) {
+    const found = await database
+      .select()
+      .from(milestones)
+      .where(and(inArray(milestones.listingId, storedIds.slice(i, i + 500)), isNull(milestones.userId)));
+    for (const m of found) if (m.externalKey) msByKey.set(`${m.listingId}\u0000${m.externalKey}`, m);
+  }
+
   let inserted = 0;
   let updated = 0;
   let changeCount = 0;
@@ -79,7 +92,12 @@ export async function upsertListings(
     };
     if (!stored) {
       inserted++;
-      groups.push([database.insert(listings).values(base).onConflictDoNothing()]);
+      const id = randomUUID();
+      const g: unknown[] = [database.insert(listings).values({ ...base, id }).onConflictDoNothing()];
+      for (const m of deriveMilestones({ id, registrationDeadline: row.registrationDeadline, endsAt: row.endsAt })) {
+        g.push(database.insert(milestones).values(m).onConflictDoNothing());
+      }
+      groups.push(g);
       continue;
     }
     updated++;
@@ -97,6 +115,44 @@ export async function upsertListings(
         .values(base)
         .onConflictDoUpdate({ target: [listings.source, listings.externalId], set }),
     ];
+    // milestones from the merged view (null incoming dates keep stored ones; missing never deletes)
+    const merged = {
+      id: stored.id,
+      timezone: stored.timezone,
+      registrationDeadline: (patch.registrationDeadline as Date | undefined) ?? stored.registrationDeadline,
+      endsAt: (patch.endsAt as Date | undefined) ?? stored.endsAt,
+    };
+    // diffListing already records registration_deadline / ends_at moves; link those to the
+    // milestone instead of writing a duplicate row.
+    const linkField: Record<string, string> = { reg: 'registration_deadline', sub: 'ends_at' };
+    const linked = new Map<string, string>(); // change field -> milestone id
+    for (const m of deriveMilestones(merged)) {
+      const ex = msByKey.get(`${stored.id}\u0000${m.externalKey}`);
+      if (!ex) {
+        group.push(database.insert(milestones).values(m).onConflictDoNothing());
+        continue;
+      }
+      if (Math.abs(m.dueAt.getTime() - ex.dueAt.getTime()) < 5 * 60_000) continue;
+      group.push(
+        database.update(milestones).set({ dueAt: m.dueAt, updatedAt: now }).where(eq(milestones.id, ex.id)),
+      );
+      const f = linkField[m.externalKey!];
+      if (changes.some((c) => c.field === f)) linked.set(f, ex.id);
+      else {
+        changeCount++;
+        group.push(
+          database.insert(listingChanges).values({
+            listingId: stored.id,
+            field: `milestone:${m.externalKey}`,
+            old: ex.dueAt.toISOString(),
+            new: m.dueAt.toISOString(),
+            milestoneId: ex.id,
+            kind: 'deadline_moved',
+            detectedAt: now,
+          }),
+        );
+      }
+    }
     for (const c of changes) {
       changeCount++;
       group.push(
@@ -106,6 +162,7 @@ export async function upsertListings(
           old: c.old,
           new: c.new,
           kind: c.kind,
+          milestoneId: linked.get(c.field) ?? null,
           detectedAt: now,
         }),
       );
