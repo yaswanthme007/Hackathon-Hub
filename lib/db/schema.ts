@@ -91,6 +91,7 @@ export const listings = pgTable(
     winnersAnnounced: boolean('winners_announced').notNull().default(false),
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     contentHash: text('content_hash'),
+    matchedHash: text('matched_hash'),
     analysisStatus: text('analysis_status').notNull().default('pending'),
     analyzedAt: timestamp('analyzed_at', { withTimezone: true }),
     search: tsvector('search').generatedAlwaysAs(
