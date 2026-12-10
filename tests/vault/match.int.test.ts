@@ -67,8 +67,32 @@ describe.skipIf(!url)('similar winners matching (test branch)', () => {
   });
 
   it('pending picks listings without matches', async () => {
-    const l = await mk('pending', { description: 'zyxqmed irrigation', tags: ['iot'] });
-    await computeMatchesForPending(500, db);
+    const l = await mk('pending', { description: 'zyxqmed irrigation', tags: ['iot'], contentHash: 'h1' });
+    const z = await mk('pendzero', { description: 'qqqnomatchwordqqq', contentHash: 'z1' });
+    const opts = { externalIdPrefix: P };
+    expect(await computeMatchesForPending(500, db, opts)).toBeGreaterThanOrEqual(2);
     expect((await rowsFor(l.id)).length).toBeGreaterThan(0);
+    expect(await rowsFor(z.id)).toHaveLength(0);
+    // matched + zero-match listings are skipped next run
+    expect(await computeMatchesForPending(500, db, opts)).toBe(0);
+    // content change picks it up again
+    await db.update(listings).set({ contentHash: 'h2' }).where(eq(listings.id, l.id));
+    expect(await computeMatchesForPending(500, db, opts)).toBe(1);
+    expect(await computeMatchesForPending(500, db, opts)).toBe(0);
+  });
+
+  it('deadline stops the pending loop', async () => {
+    await mk('dl1', { description: 'zyxqmed one', contentHash: 'd1' });
+    await mk('dl2', { description: 'zyxqmed two', contentHash: 'd2' });
+    expect(await computeMatchesForPending(500, db, { externalIdPrefix: P + 'dl', deadlineMs: -1 })).toBe(0);
+  });
+
+  it('best candidate survives a small candidate cap', async () => {
+    await db.insert(pastProjects).values([
+      ...Array.from({ length: 6 }, (_, i) => proj('cap' + i, { title: 'Quxcap filler ' + i, tagline: 'quxcap' })),
+      proj('capbest', { title: 'Quxcap quxcap quxcap', tagline: 'quxcap quxcap quxcap quxcap', tags: ['quxcap'] }),
+    ]);
+    const m = await matchText('quxcap', [], 1, db, 3);
+    expect(m[0].project.uid).toBe(P + 'capbest');
   });
 });

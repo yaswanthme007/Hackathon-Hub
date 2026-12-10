@@ -2,11 +2,12 @@
  * Similar past winners. Scoring idea ported from hackvault/app.py (keyword + tag overlap), with FTS rank added.
  * Suspect 1sts (flag from import) get no place bonus and always rank below genuine winners, but are never hidden.
  */
-import { and, eq, sql, getTableColumns, or } from 'drizzle-orm';
+import { and, eq, like, sql, getTableColumns, or } from 'drizzle-orm';
+import type { Db } from '@/lib/jobs/heartbeat';
 import { db as defaultDb } from '@/lib/db';
 import { listings, pastProjects, psMatches } from '@/lib/db/schema';
 
-type AnyDb = typeof defaultDb;
+type AnyDb = Db;
 
 export type ScoreQuery = { terms: string[]; tags: string[]; domains: string[] };
 export type ScoreTarget = {
@@ -26,6 +27,7 @@ const STOP = new Set(
   'a an and are as at be but by for from has have in into is it its of on or our that the their this to we with you your will can not more all any using use based new via app apps platform'.split(' '),
 );
 const MAX_TERMS = 25;
+const CANDIDATE_CAP = 300;
 const PLACE_BONUS: Record<number, number> = { 1: 0.3, 2: 0.2, 3: 0.1 };
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -57,7 +59,7 @@ function whyText(q: ScoreQuery, p: PastProjectRow): string {
   return shared.length ? `Shared: ${shared.slice(0, 5).join(', ')}` : 'Similar wording';
 }
 
-async function search(q: ScoreQuery, limit: number, database: AnyDb): Promise<Match[]> {
+async function search(q: ScoreQuery, limit: number, database: AnyDb, cap = CANDIDATE_CAP): Promise<Match[]> {
   const terms = [...new Set(q.terms.map(norm).filter(Boolean))];
   const tags = [...new Set(q.tags.map(norm).filter(Boolean))];
   const domains = [...new Set(q.domains.map(norm).filter(Boolean))];
@@ -67,8 +69,8 @@ async function search(q: ScoreQuery, limit: number, database: AnyDb): Promise<Ma
   const rank = tsq ? sql<number>`ts_rank_cd(${pastProjects.search}, ${tsq})` : sql<number>`0`;
   const conds = [
     tsq ? sql`${pastProjects.search} @@ ${tsq}` : undefined,
-    tags.length ? sql`${pastProjects.tags} && ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`,`)}]::text[]` : undefined,
-    tags.length ? sql`${pastProjects.themes} && ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`,`)}]::text[]` : undefined,
+    tags.length ? sql`array(select lower(x) from unnest(${pastProjects.tags}) x) && ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`,`)}]::text[]` : undefined,
+    tags.length ? sql`array(select lower(x) from unnest(${pastProjects.themes}) x) && ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`,`)}]::text[]` : undefined,
     domains.length ? sql`lower(${pastProjects.domain}) in (${sql.join(domains.map((d) => sql`${d}`), sql`,`)})` : undefined,
   ].filter((c): c is NonNullable<typeof c> => !!c);
 
@@ -76,8 +78,8 @@ async function search(q: ScoreQuery, limit: number, database: AnyDb): Promise<Ma
     .select({ ...projectCols, rank })
     .from(pastProjects)
     .where(or(...conds))
-    .orderBy(sql`2 desc`)
-    .limit(300);
+    .orderBy(sql`${rank} desc`)
+    .limit(cap);
 
   const scored = rows.map(({ rank: r, ...project }) => {
     const p = project as PastProjectRow;
@@ -89,11 +91,11 @@ async function search(q: ScoreQuery, limit: number, database: AnyDb): Promise<Ma
 }
 
 /** Free-text match against past winners. Empty text and no tags returns []. */
-export async function matchText(text: string, tags: string[] = [], limit = 12, database: AnyDb = defaultDb): Promise<Match[]> {
-  return search({ terms: extractTerms(text), tags, domains: [] }, limit, database);
+export async function matchText(text: string, tags: string[] = [], limit = 12, database: AnyDb = defaultDb, cap = CANDIDATE_CAP): Promise<Match[]> {
+  return search({ terms: extractTerms(text), tags, domains: [] }, limit, database, cap);
 }
 
-export async function computeMatches(listingId: string, database: AnyDb = defaultDb): Promise<number> {
+export async function computeMatches(listingId: string, database: AnyDb = defaultDb, cap = CANDIDATE_CAP): Promise<number> {
   const [l] = await database.select().from(listings).where(eq(listings.id, listingId)).limit(1);
   if (!l) return 0;
   const hasText = l.tags.length > 0 || l.domains.length > 0 || !!l.description?.trim();
@@ -102,10 +104,12 @@ export async function computeMatches(listingId: string, database: AnyDb = defaul
     tags: l.tags,
     domains: l.domains,
   };
-  const top = hasText ? await search(q, 12, database) : [];
+  const top = hasText ? await search(q, 12, database, cap) : [];
   const del = database.delete(psMatches).where(eq(psMatches.listingId, listingId));
+  // matched_hash is stamped even with zero matches so the listing is not re-selected until its content changes
+  const stamp = database.update(listings).set({ matchedHash: l.contentHash ?? '' }).where(eq(listings.id, listingId));
   if (!top.length) {
-    await del;
+    await database.batch([del, stamp]);
     return 0;
   }
   await database.batch([
@@ -113,24 +117,34 @@ export async function computeMatches(listingId: string, database: AnyDb = defaul
     database.insert(psMatches).values(
       top.map((m, i) => ({ listingId, pastProjectId: m.project.id, score: m.score, rank: i + 1, why: m.why })),
     ),
+    stamp,
   ]);
   return top.length;
 }
 
-/** Listings with text and no matches yet, or updated after their last match run. */
-export async function computeMatchesForPending(limit = 50, database: AnyDb = defaultDb): Promise<number> {
-  const lastMatch = sql<Date | null>`(select max(${psMatches.createdAt}) from ${psMatches} where ${psMatches.listingId} = ${listings.id})`;
+export type PendingOpts = { deadlineMs?: number; externalIdPrefix?: string };
+
+/** Hackathon listings with text whose content_hash differs from the hash last matched (or never matched). */
+export async function computeMatchesForPending(limit = 50, database: AnyDb = defaultDb, opts: PendingOpts = {}): Promise<number> {
+  const started = Date.now();
   const rows = await database
     .select({ id: listings.id })
     .from(listings)
     .where(
       and(
         eq(listings.kind, 'hackathon'),
-        sql`(cardinality(${listings.tags}) > 0 or cardinality(${listings.domains}) > 0 or coalesce(${listings.description}, '') <> '')`,
-        sql`(${lastMatch} is null or ${listings.updatedAt} > ${lastMatch})`,
+        sql`(cardinality(${listings.tags}) > 0 or cardinality(${listings.domains}) > 0 or trim(coalesce(${listings.description}, '')) <> '')`,
+        sql`${listings.matchedHash} is distinct from coalesce(${listings.contentHash}, '')`,
+        opts.externalIdPrefix ? like(listings.externalId, `${opts.externalIdPrefix}%`) : undefined,
       ),
     )
+    .orderBy(sql`(${listings.matchedHash} is null) desc`, sql`${listings.firstSeenAt} desc`)
     .limit(limit);
-  for (const r of rows) await computeMatches(r.id, database);
-  return rows.length;
+  let done = 0;
+  for (const r of rows) {
+    if (opts.deadlineMs != null && Date.now() - started > opts.deadlineMs) break;
+    await computeMatches(r.id, database);
+    done++;
+  }
+  return done;
 }

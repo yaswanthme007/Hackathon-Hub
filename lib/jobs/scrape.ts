@@ -9,6 +9,7 @@ import { computeMatchesForPending } from '@/lib/vault/match';
 
 const SOURCE_TIMEOUT_MS = 90_000;
 const RETENTION_DAYS = 60;
+const SCRAPE_BUDGET_MS = 300_000; // route maxDuration
 
 type Scraper = () => Promise<ListingInput[]>;
 type SourceResult = { ok: boolean; count: number; error?: string };
@@ -87,7 +88,8 @@ export async function runScrape(
 
   // similar-winner matches for new/changed listings; best-effort, never fails the scrape
   try {
-    await computeMatchesForPending(50, database as unknown as typeof defaultDb);
+    const budget = Math.max(0, Math.min(60_000, SCRAPE_BUDGET_MS - (Date.now() - started) - 30_000));
+    await computeMatchesForPending(50, database, { deadlineMs: budget });
   } catch (e) {
     console.error('computeMatchesForPending failed:', errMsg(e));
   }
