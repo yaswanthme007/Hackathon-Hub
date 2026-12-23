@@ -1,7 +1,7 @@
 import type { ListingInput } from '@/lib/listings/types';
 import { formatInr, maxAmountInr } from '@/lib/value/money';
 import { politePost, sleep } from './http';
-import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
+import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, htmlToText, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
 
 const PAGE = 50;
 const MAX = 300;
@@ -43,7 +43,7 @@ export function normalizeDevfolio(raw: unknown): ListingInput[] {
       startsAt: toDate(s.starts_at),
       endsAt: toDate(s.ends_at),
       winnersAnnounced: typeof setting.winner_announced === 'boolean' ? setting.winner_announced : null,
-      detail,
+      detail: htmlToText(s.desc, 6000),
       prizeInr: cash,
       career: /\b(ppo|ppi|pre[- ]?placement|internship (?:offer|opportunit)\w*|job offers?|interview opportunit\w*)\b/i.test(detail ?? ''),
     });

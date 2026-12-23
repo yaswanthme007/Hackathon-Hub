@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUserId } from '@/lib/auth/require';
 import { safeFetchText, SafeFetchError } from '@/lib/net/safeFetch';
 import { parse } from 'node-html-parser';
+import { decodeEntities } from '@/lib/text/entities';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,12 +85,9 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const title = rawTitle
-      ?.replace(/\s*[-|–|•|·]\s*(Unstop|Devfolio|Devpost|HackerEarth|DoraHacks|Kaggle|MLH)\b.*/i, '')
-      ?.replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim() || null;
+    const title = (rawTitle && decodeEntities(rawTitle).replace(/\s*[-–—|•·]\s*(Unstop|Devfolio|Devpost|HackerEarth|DoraHacks|Kaggle|MLH)\b.*/i, '').trim()) || null;
 
-    const description = rawDesc
-      ?.replace(/&amp;/g, '&').replace(/&#39;/g, "'").slice(0, 600) || null;
+    const description = (rawDesc && decodeEntities(rawDesc).slice(0, 600)) || null;
 
     return NextResponse.json({ title, description, image_url, organizer, start_date, end_date, location, platform });
   } catch (err) {

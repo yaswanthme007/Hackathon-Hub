@@ -1,7 +1,7 @@
 import type { ListingInput, Mode } from '@/lib/listings/types';
 import { INR_PER_USD, formatInr } from '@/lib/value/money';
 import { politeGet, sleep } from './http';
-import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
+import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, htmlToText, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
 
 const ENDPOINT = 'https://unstop.com/api/public/opportunity/search-result';
 const PER_PAGE = 100;
@@ -92,7 +92,7 @@ export function normalizeUnstop(raw: unknown): ListingInput[] {
       startsAt: toDate(c.start_date),
       endsAt: toDate(c.end_date),
       winnersAnnounced: null,
-      detail,
+      detail: htmlToText(c.details, 6000),
       prizeInr: prizes.inr,
       career: prizes.career,
     });

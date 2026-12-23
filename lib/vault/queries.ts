@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gt, isNull, ne, or, sql, count, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, ne, or, sql, count, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { listings, matchRequests, milestones, pastProjects, psMatches, userListings } from '@/lib/db/schema';
@@ -6,7 +6,11 @@ import { listingCols } from '@/lib/listings/columns';
 import type { Stage } from '@/lib/pipeline/queries';
 import { isUuid, type ChatLink } from '@/lib/pipeline/schemas';
 import { listMilestones } from '@/lib/milestones/queries';
-import type { Match, PastProjectRow } from '@/lib/vault/match';
+import { safeFetchText } from '@/lib/net/safeFetch';
+import { relation, type Relation } from '@/lib/vault/events';
+import { extractTerms, projectCols, type Match, type PastProjectRow } from '@/lib/vault/match';
+import { fetchStory, storySource, toBlocks, type Block } from '@/lib/vault/story';
+import type { Verified } from '@/lib/vault/types';
 
 export const MAX_PAGE_SIZE = 50;
 export const MATCH_DAILY_LIMIT = 10;
@@ -21,9 +25,11 @@ export type WinnerCard = {
   place: number | null;
   prizeLabel: string | null;
   suspectPlace: boolean;
+  award: string | null;
+  verified: Verified | null;
   tags: string[];
   team: string[];
-  links: { project: string | null; github: string | null; demo: string | null; video: string | null };
+  links: { project: string | null; announcement: string | null; github: string | null; demo: string | null; video: string | null };
   score: number | null;
 };
 
@@ -38,9 +44,11 @@ export function toCard(p: PastProjectRow, score: number | null): WinnerCard {
     place: p.place,
     prizeLabel: p.prizeLabel,
     suspectPlace: p.suspectPlace,
+    award: p.award,
+    verified: p.verified,
     tags: p.tags,
     team: p.team,
-    links: { project: p.sourceUrl, github: p.github, demo: p.demo, video: p.video },
+    links: { project: p.sourceUrl === p.announcement ? null : p.sourceUrl, announcement: p.announcement, github: p.github, demo: p.demo, video: p.video },
     score,
   };
 }
@@ -78,14 +86,67 @@ export async function getListingWinners(userId: string | null, id: string): Prom
   if (!isUuid(id)) return null;
   const [l] = await db.select({ id: listings.id }).from(listings).where(and(eq(listings.id, id), visibleTo(userId))).limit(1);
   if (!l) return null;
-  const { search: _s, ...cols } = getTableColumns(pastProjects);
   const rows = await db
-    .select({ p: cols, score: psMatches.score })
+    .select({ p: projectCols, score: psMatches.score })
     .from(psMatches)
     .innerJoin(pastProjects, eq(pastProjects.id, psMatches.pastProjectId))
     .where(eq(psMatches.listingId, id))
     .orderBy(desc(psMatches.score), asc(psMatches.rank));
   return rows.map((r) => toCard(r.p as PastProjectRow, Math.round(r.score * 1000) / 1000));
+}
+
+/** Rows we could not check, and prizes for a blog post or a mention, come after real wins. */
+const weakLast = sql`(${pastProjects.verified} is not distinct from 'unconfirmed' or (${pastProjects.place} is null and coalesce(${pastProjects.award}, '') ~* '^[^;]*(blog post|honou?rable|feedback)[^;]*$')) asc`;
+
+/** Every word must match; when nothing has them all, any word will do. */
+async function looser(q: string): Promise<{ q: string; loose: boolean }> {
+  const words = extractTerms(q);
+  if (words.length < 2) return { q, loose: false };
+  const [hit] = await db.select({ id: pastProjects.id }).from(pastProjects).where(sql`${pastProjects.search} @@ websearch_to_tsquery('english', ${q})`).limit(1);
+  return hit ? { q, loose: false } : { q: words.join(' or '), loose: true };
+}
+
+export type ListingProject = WinnerCard & { from: Relation | null };
+export type ListingProjects = { items: ListingProject[]; /** no project had every word, so these have some of them */ loose: boolean; /** nothing from this organiser, so these are recent first places elsewhere */ elsewhere: boolean; total: number; page: number; limit: number; company: string | null };
+export const listingProjectsSchema = z.object({
+  q: z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().max(200).optional()),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(10),
+});
+
+/** Past projects to read from one hackathon's page. Without words: this event, its earlier editions and the same organiser, closest
+ *  to the listing's topic first. With words: every project that matches, those same groups first. null = listing not visible. */
+export async function getListingProjects(userId: string | null, id: string, ask: z.infer<typeof listingProjectsSchema>): Promise<ListingProjects | null> {
+  if (!isUuid(id)) return null;
+  const [[l], events] = await Promise.all([
+    db.select({ title: listings.title, organizer: listings.organizer, url: listings.url, tags: listings.tags, description: listings.description })
+      .from(listings).where(and(eq(listings.id, id), visibleTo(userId))).limit(1),
+    db.selectDistinct({ hackathonName: pastProjects.hackathonName, hackathonUrl: pastProjects.hackathonUrl, company: pastProjects.company }).from(pastProjects),
+  ]);
+  if (!l) return null;
+  const wide = ask.q ? await looser(ask.q) : null;
+  const q = { ...ask, q: wide?.q };
+  const related = events.map((e) => ({ ...e, rel: relation(l, e) })).filter((e) => e.rel && e.hackathonName);
+  const named = (rel: Relation) => [...new Set(related.filter((e) => e.rel === rel).map((e) => e.hackathonName!))];
+  const isIn = (xs: string[]) => (xs.length ? sql`${pastProjects.hackathonName} in (${sql.join(xs.map((x) => sql`${x}`), sql`, `)})` : sql`false`);
+  const tier = sql<number>`case when ${isIn(named('same'))} then 0 when ${isIn(named('edition'))} then 1 when ${isIn(named('organiser'))} then 2 else 3 end`;
+  const elsewhere = !q.q && !related.length;
+  const topic = extractTerms(`${l.title} ${l.tags.join(' ')} ${l.description ?? ''}`).join(' or ');
+  const words = q.q ?? topic;
+  const rank = words ? sql`ts_rank(${pastProjects.search}, websearch_to_tsquery('english', ${words})) desc` : sql`1`;
+  const where = q.q ? sql`${pastProjects.search} @@ websearch_to_tsquery('english', ${q.q})` 
+    : elsewhere ? sql`${pastProjects.place} = 1 and not ${pastProjects.suspectPlace} and ${pastProjects.verified} is distinct from 'unconfirmed'` : sql`${tier} < 3`;
+  const [rows, [tot]] = await Promise.all([
+    db.select({ ...projectCols, tier }).from(pastProjects).where(where)
+      .orderBy(sql`${tier} asc`, weakLast, ...(elsewhere ? [desc(sql`coalesce(${pastProjects.year}, 0)`)] : []), rank, sql`${pastProjects.place} asc nulls last`, desc(sql`coalesce(${pastProjects.year}, 0)`), asc(pastProjects.uid))
+      .limit(q.limit).offset((q.page - 1) * q.limit),
+    db.select({ n: count() }).from(pastProjects).where(where),
+  ]);
+  const FROM: (Relation | null)[] = ['same', 'edition', 'organiser', null];
+  return {
+    items: rows.map(({ tier: t, ...p }) => ({ ...toCard(p, null), from: FROM[Number(t)] ?? null })),
+    loose: wide?.loose ?? false, elsewhere, total: Number(tot?.n ?? 0), page: q.page, limit: q.limit, company: related.find((e) => e.rel === 'organiser')?.company ?? null,
+  };
 }
 
 const emptyToUndef = (v: unknown) => (v === '' ? undefined : v);
@@ -94,6 +155,7 @@ export const projectsQuerySchema = z.object({
   tag: z.preprocess(emptyToUndef, z.string().trim().max(100).optional()),
   domain: z.preprocess(emptyToUndef, z.string().trim().max(100).optional()),
   company: z.preprocess(emptyToUndef, z.string().trim().max(100).optional()),
+  hackathon: z.preprocess(emptyToUndef, z.string().trim().max(200).optional()),
   year: z.preprocess(emptyToUndef, z.coerce.number().int().min(1990).max(2100).optional()),
   place: z.preprocess(emptyToUndef, z.coerce.number().int().min(1).max(100).optional()),
   page: z.coerce.number().int().min(1).max(10000).default(1),
@@ -102,30 +164,52 @@ export const projectsQuerySchema = z.object({
 export type ProjectsQuery = z.infer<typeof projectsQuerySchema>;
 
 export async function browseProjects(q: ProjectsQuery) {
-  const { search: _s, ...cols } = getTableColumns(pastProjects);
   const conds: SQL[] = [];
-  const tsq = q.q ? sql`websearch_to_tsquery('english', ${q.q})` : null;
+  const wide = q.q ? await looser(q.q) : null;
+  const tsq = wide ? sql`websearch_to_tsquery('english', ${wide.q})` : null;
   if (tsq) conds.push(sql`${pastProjects.search} @@ ${tsq}`);
   if (q.tag) conds.push(sql`lower(${q.tag}) = ANY(array(select lower(x) from unnest(${pastProjects.tags}) x))`);
   if (q.domain) conds.push(sql`lower(${pastProjects.domain}) = lower(${q.domain})`);
   if (q.company) conds.push(sql`lower(${pastProjects.company}) = lower(${q.company})`);
+  if (q.hackathon) conds.push(eq(pastProjects.hackathonName, q.hackathon));
   if (q.year) conds.push(eq(pastProjects.year, q.year));
   if (q.place) conds.push(eq(pastProjects.place, q.place));
   const where = conds.length ? and(...conds) : undefined;
   const order = tsq
-    ? [sql`ts_rank_cd(${pastProjects.search}, ${tsq}) desc`, asc(pastProjects.uid)]
-    : [desc(sql`coalesce(${pastProjects.year}, 0)`), sql`${pastProjects.place} asc nulls last`, asc(pastProjects.uid)];
+    ? [sql`ts_rank(${pastProjects.search}, ${tsq}) desc`, asc(pastProjects.uid)]
+    : [weakLast, desc(sql`coalesce(${pastProjects.year}, 0)`), sql`${pastProjects.place} asc nulls last`, asc(pastProjects.uid)];
   const [rows, [tot]] = await Promise.all([
-    db.select(cols).from(pastProjects).where(where).orderBy(...order).limit(q.limit).offset((q.page - 1) * q.limit),
+    db.select(projectCols).from(pastProjects).where(where).orderBy(...order).limit(q.limit).offset((q.page - 1) * q.limit),
     db.select({ n: count() }).from(pastProjects).where(where),
   ]);
-  return { items: rows.map((r) => toCard(r as PastProjectRow, null)), total: Number(tot?.n ?? 0), page: q.page, limit: q.limit };
+  return { items: rows.map((r) => toCard(r as PastProjectRow, null)), loose: wide?.loose ?? false, total: Number(tot?.n ?? 0), page: q.page, limit: q.limit };
 }
 
 export async function getProject(uid: string): Promise<WinnerCard | null> {
-  const { search: _s, ...cols } = getTableColumns(pastProjects);
-  const [r] = await db.select(cols).from(pastProjects).where(eq(pastProjects.uid, uid)).limit(1);
-  return r ? toCard(r as PastProjectRow, null) : null;
+  const [r] = await db.select(projectCols).from(pastProjects).where(eq(pastProjects.uid, uid)).limit(1);
+  return r ? toCard(r, null) : null;
+}
+
+export type Story = { blocks: Block[]; label: string; page: string };
+const DAY = 86_400_000;
+
+/** The team's own write-up, fetched the first time somebody opens it and kept. null = the project has none we can show here. */
+export async function getStory(uid: string, get: (url: string) => Promise<{ status: number; text: string }> = (u) => safeFetchText(u, { timeoutMs: 8000, maxBytes: 400_000 })): Promise<Story | null> {
+  const [r] = await db.select({ sourceUrl: pastProjects.sourceUrl, github: pastProjects.github, story: pastProjects.story, storyAt: pastProjects.storyAt })
+    .from(pastProjects).where(eq(pastProjects.uid, uid)).limit(1);
+  const src = r && storySource(r);
+  if (!src) return null;
+  let text = r.story;
+  if (Date.now() - (r.storyAt?.getTime() ?? 0) > (r.story ? 90 : 7) * DAY) {
+    const fresh = await fetchStory(src, get);
+    if (fresh !== undefined) {
+      text = fresh ?? r.story; // a page that has since gone does not take away what we already have
+      await db.update(pastProjects).set({ story: text, storyAt: new Date() }).where(eq(pastProjects.uid, uid));
+    }
+  }
+  if (!text) return null;
+  const blocks = toBlocks(text, src.urls[0].startsWith('https://raw.') ? src.urls[0] : src.page);
+  return blocks.length ? { blocks, label: src.label, page: src.page } : null;
 }
 
 export const matchBodySchema = z.object({

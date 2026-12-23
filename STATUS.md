@@ -1,34 +1,32 @@
 # HackathonHub
 
 ## Goal
-Personal hackathon tracker: listings, problem-statement analysis, past winners, application updates and reminders.
+Personal, private app: see only the valuable hackathons and tech events, apply in time, get notified, track builds, learn from past winners.
 
 ## Done
-- 2026-12-10: v2 C1 design system + app shell (branch c1-wt): tokens in app/globals.css, components/ui/*, components/shell/* (sidebar/mobile tabs/user menu), lib/time/format.ts, placeholder /tracker /winners /inbox /settings, dev-only /dev/ui kit.
-- 2026-12-07: Deployed to https://hackathon-hub-ten.vercel.app (pushed master a91fc91). Vercel prod env set incl. new Google OAuth client (AUTH_GOOGLE_*). Prod smoke: health 200, listings 200, /api/me 401, cron 401 w/o auth.
-- 2026-12-07: Final whole-branch review (Opus) done; 10 fixes applied (0-row source = failure, SCRAPE_SOURCES fallback, prod-safe int tests, raw manual URLs, no stage downgrade, email_verified sign-in, Devpost end-of-day dates). 162 tests, tsc, build pass. Smoke: real scrape stored 84 listings, health 200.
-- 2026-12-07: UI rewired to new API, Supabase removed.
-- 2026-12-07: Phase 0 backend base on branch phase0-backend: Neon+Drizzle schema, 4 scrapers, scrape job (change detection + heartbeat), Auth.js allowlist, /api/listings + legacy /api/hackathons, pipeline API /api/me/*, SSRF-safe fetch-url, cron + health.
-- 2026-12-07: Docs: README, docs/ops/deploy-checklist.md, .env.example.
-- 2026-12-07: Neon linked (branch production, Singapore); backend spec v2 approved.
+- 2026-12-23: Past winners verified and extended: 3,711 rows (569 wins confirmed on announcements, 2,713 project-checked, 429 unconfirmed), 534 new. Reader page `/winners/[uid]`, search + read inside `/h/[id]`.
+- 2026-12-23: Topics read from listing text (Unstop has no tags), faster matching, HTML entities decoded, About text keeps paragraphs.
+- 2026-12-23: Departures-board redesign, installable phone app, reminders, GitHub Actions hourly tick, docs.
+- 2026-12-22: AI review (Groq), push/email notifications, build reports from Claude Code (`scripts/hub-report.mjs`).
+- 2026-12-22: Nine sources, value rules, watchlist, Chennai/Bangalore/Hyderabad events.
+- 2026-12-07: v1 deployed to https://hackathon-hub-ten.vercel.app (old version, still live).
 
 ## In progress
-- none
+- none (branch `v2-release`, local commits only, never pushed)
 
 ## Next
-1. Owner: sign in on prod to confirm Google login; trigger first scrape at /admin/scrape.
-2. Owner: cron-job.org hourly check of /api/health; delete old Vercel vars (Supabase*, SCRAPE_SECRET, NEXTAUTH_*, GOOGLE_CLIENT_*).
-3. Write phase 1 plan (rounds + reminders; Vercel Schedules hourly tick).
+1. After owner says yes: push `v2-release`, migrate production (0001 to 0004), `npm run db:seed-vault -- --prod`, deploy. Steps: docs/ops/deploy-checklist.md.
+2. Add keys, then check AI review, push and email for real, and install on the phone.
+3. Optional: put the new winners into the desktop vault (`../hackvault`).
 
 ## Blockers
-- cron-job.org account (owner).
-- Decision: Unstop returns 403 (excluded by default).
-- Lint: 6 pre-existing UI errors — fix in phase 5 UI redesign.
+- Owner approval for push, production database and deploy.
+- Owner: Groq key; VAPID keys, optional Resend key in Vercel; GitHub secrets APP_URL and CRON_SECRET; Android or iPhone?
 
 ## Notes
-- Run: npm run dev | npm test | npm run lint | npm run db:migrate | npm run capture-fixtures.
-- Integration tests need TEST_DATABASE_URL (separate Neon branch, never prod).
-- Spec: docs/superpowers/specs/2026-12-07-backend-neon-drizzle-design.md; plan: docs/superpowers/plans/2026-12-07-phase0-backend-base.md.
+- Run: `npm run dev:local` (local Postgres in Docker, needs `hackhub-dev-pg` on 55433) | `npm test` | `npm run lint` | `npm run build`. New migrations are not applied to an existing hh_dev: use `-- --reset`.
+- `npm run test:neon` runs on the Neon test branch; slow.
+- Vault data: `../hackvault/data/projects_seed.json` (never edited) + `data/announced-winners.txt` (hand-kept) -> `scripts/check-vault.ts`, `scripts/build-winners.ts` -> `data/winners-added.json`, `data/vault-checks.json` -> `scripts/seed-vault.ts`.
+- Devpost gallery and project pages refuse programs (Cloudflare). Do not work around it; its JSON API is fine. Devfolio forbids bulk collection.
 - Next.js 16.2: read node_modules/next/dist/docs/ before writing Next code.
-- UI: tokens = CSS vars `--hh-*` mapped to Tailwind (bg-surface, text-fg-muted, rounded-card…); dev gallery at /dev/ui. In a worktree, preview with `npx next dev --webpack` (Turbopack rejects the node_modules junction).
-- Worktree gotcha: before removing a git worktree whose node_modules is a junction, run `cmd /c rmdir <wt>\node_modules` first.
+- Before removing a worktree in ../wt: `cmd /c rmdir <wt>\node_modules` first.

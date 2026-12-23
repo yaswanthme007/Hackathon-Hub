@@ -1,0 +1,220 @@
+# Winners named in official or news announcements, read by hand on 2026-12-23. Descriptions are our own words.
+# "@" starts an event: company | hackathon | year | announcement address
+# then one project per line: project | award | what it does | team | code | video | page. A team starting with ~ is where they are from.
+@ NASA | NASA Space Apps Challenge 2025 | 2025 | https://www.nasa.gov/learning-resources/stem-engagement-at-nasa/nasa-announces-2025-international-space-apps-challenge-global-winners/
+SpaceGenes+ | Best Use of Science | Interactive dashboard showing how radiation and microgravity together affect astronaut health at the molecular level. | Saloni T. | | | https://www.spaceappschallenge.org/2025/find-a-team/spacegenes/?tab=project
+Resonant Exoplanets | Best Use of Data | AI system that reads telescope and satellite data, spots exoplanets and looks for possible biosignatures. | Adhvaidh S., Gabriel S., Jack A., Sahil S. | | | https://www.spaceappschallenge.org/2025/find-a-team/resonant-exoplanets/?tab=project
+SkySense | Best Use of Technology (team Twisters) | Web app giving very local weather predictions from NASA Earth observation data and AI analysis. | Fernando A., Marcelo T., Mariana D., Regina R., Regina F. | | | https://www.spaceappschallenge.org/2025/find-a-team/twisters/?tab=project
+Astro Sweepers | Galactic Impact | Orbital debris compliance platform that writes debris reports and scores collision risk for objects in orbit. | Harshiv T., Pragathy S., Pratik J., Sherlin D., Yousra H., Zienab E. | | | https://www.spaceappschallenge.org/2025/find-a-team/astro-sweepers-we-catch-what-space-leaves-behind/?tab=project
+PureFlow | Best Mission Concept | Design a space habitat in 3D and test it against real space weather such as solar storms. | Esthefany M., João F., Laiza L., Lara D., Pedro H., Thayane D. | | | https://www.spaceappschallenge.org/2025/find-a-team/pureflow2/?tab=project
+Photonics Odyssey | Most Inspirational | Satellite internet planned as national infrastructure, to reach over 700 million people in India without broadband. | Manish D., Deeraj K., Prasanth G., Rajalingam N., Rashi M., Sakthi R. | | | https://www.spaceappschallenge.org/2025/find-a-team/photonic-force/?tab=project
+HerCode Space | Best Use of Storytelling | Illustrated story, "A Solar Tale", that teaches children how space weather affects daily life. | Alice R., Joselyn R., Paula C., Pierina J. | | | https://www.spaceappschallenge.org/2025/find-a-team/hercode-space/?tab=project
+Gaia+LEO | Global Connection | Optimisation framework that plans orbital and ground data centres together for large AI training and climate modelling. | Adam H., Katia L., Prajwal S., Upendra K. | | | https://www.spaceappschallenge.org/2025/find-a-team/gaialeo/?tab=project
+Zumorroda-X | Art & Technology | Mini games where a farmer travels the world and learns to adapt to heat waves and flooding with NASA data. | Alaa A., Esraa A., Malak S., Mennatulla E. | | | https://www.spaceappschallenge.org/2025/find-a-team/zumorroda-x/
+QUEÑARIS | Local Impact | Platform to restore queñua forests and water supply in Arequipa using satellite data, drones and native microorganisms. | Borax Q., Carlos Y., Marcelo S., Máximo S., Oscar M., Pamela P. | | | https://www.spaceappschallenge.org/2025/find-a-team/watana-project/?tab=project
+@ NASA | NASA Space Apps Challenge 2024 | 2024 | https://www.nasa.gov/?p=802172
+SkyShield | Best Use of Science (team WMPGang) | Web app that finds risk zones for satellites from live data on near-Earth objects and meteor streams. | Dakota C., Ian C., Maximilian V., Simon S. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/wmpgang/?tab=project
+GaamaRamma | Best Use of Data | Helps farmers manage water through drought, pests and disease using NASA data. | Aakash H., Arun G., Arthur A., Gabriel A., May K. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/gaamaramma/?tab=project
+42 QuakeHeroes | Best Use of Technology | Deep neural network that finds seismic events in noisy time-series data. | Alailton A., Ana B., Gabriel C., Gustavo M., Gustavo T., Larissa M. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/42-quakeheroes/?tab=project
+NVS-knot | Galactic Impact | App that uses soil moisture and evapotranspiration data so farmers can judge planting risk. | Oksana M., Oleksandra M., Prokipchyn Y., Val K. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/nvs-knot/?tab=project
+Landsat Connect | Best Mission Concept (team AsturExplorers) | Track Landsat satellites, get their data, and be told when one passes over your area. | Coral M., Daniel C., Daniel V., Juan B., Samuel G., Vladimir C. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/asturexplorers/?tab=project
+Eco-Metropolis | Most Inspirational (team Innovisionaries) | City-building game about planning and resources, driven by real environmental data. | Rikzah K., Samira K., Shafeeqa J., Umamah A. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/innovisionaries/?tab=project
+TerraTales | Best Storytelling | Global winner of the 2024 Space Apps Challenge for storytelling. | Ahmed R., Fatma E., Habiba A., Judy A., Maya M. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/terratales/?tab=project
+Asteroid Destroyer | Global Connection | Maps exoplanets by size, temperature and distance with machine learning. | Kapeesh K., Khoi N., Sathyajit L., Satyam S. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/asteroid-destroyer/?tab=project
+Connected Earth Museum | Art & Technology | Virtual museum with an AI host that guides visitors through 2D and 3D climate data. | Gabriel M., Luc R., Lucas R., Mattheus L., Pedro C., Riccardo S. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/connected-earth-museum/?tab=project
+G.R.O.W. | Local Impact (Team I.O.) | Turns complex wildfire and mapping data into plain language anyone can use. | Frank R., Jan K., Raphael R., Ryan Z., Victoria M. | | | https://www.spaceappschallenge.org/nasa-space-apps-2024/find-a-team/team-io/?tab=project
+@ Google | Google Cloud Gen AI Exchange Hackathon 2025 (India) | 2025 | https://yourstory.com/2025/12/google-cloud-gen-ai-exchange-hackathon-the-10-innovations-that-stood-out-this-year
+AI for Test Case Automation | Winner, professional track | Writes healthcare software test cases that match compliance rules, cutting manual effort. | Team Skippers | | |
+Autonomous cement plant optimization | Winner, professional track | Agents that run a cement plant for the best balance of energy, quality and emissions. | Team May The Agents Be With You | | |
+PitchLense | Winner, professional track | AI analyst that reads a startup's deck, founder story and market signals and gives investors a view. | Team AIxpert | | |
+TripAI | Winner, professional track | Plans trips to your budget, time and interests, then books them in one click. | Team Ghostpye | | |
+GovernAI | Winner, professional track | Two-agent platform that routes citizen requests and learns from feedback. | Team Success | | |
+YouthMind | Winner, student track | Private, judgement-free AI support for young people's mental health. | Team Prompt-o-nauts | | |
+ArtisanGully | Winner, student track | AI assistant that helps craftspeople show their work, tell their story and sell online. | Team Oopsie Operators | | |
+Legal SahAI | Winner, student track | Turns hard legal documents into short, plain summaries. | Team Crewmate | | |
+Parallax | Winner, student track | Finds misinformation, rates how serious it is and explains why. | Team Technopaths | | |
+AI Career & Skills Advisor | Winner, student track | Looks at a person's strengths and gaps and suggests career paths in India's job market. | Team Error_404_Not_Found | | |
+@ Microsoft | Microsoft AI Agents Hackathon 2025 | 2025 | https://microsoft.github.io/AI_Agents_Hackathon/winners/
+RiskWise | Best Overall Winner | AI agents read shipping schedules and trade news to flag risks in global supply chains. | | | | https://github.com/microsoft/AI_Agents_Hackathon/issues/526
+Apollo | Best C# Agent | Deep research assistant where one agent coordinates a researcher and an analyst to write cited reports. | | | | https://github.com/microsoft/AI_Agents_Hackathon/issues/681
+Bits2Brain | Best Java Agent | Links snippets, videos and screenshots into a growing map of what you know. | | | | https://github.com/microsoft/AI_Agents_Hackathon/issues/638
+WorkWizee | Best Copilot Agent | Handles urgent incident calls by updating Jira, Teams and Bitbucket from plain chat commands. | | | | https://github.com/microsoft/AI_Agents_Hackathon/issues/587
+ModelProof | Best JavaScript/TypeScript Agent | Runs two models side by side and compares them to flag made-up or risky answers. | | | https://www.youtube.com/watch?v=qPX_TDM4DSE | https://github.com/microsoft/AI_Agents_Hackathon/issues/517
+TARIFFED! | Best Use of Azure AI Agent Service | Agents that answer questions about import tariffs from a database of the whole US schedule. | | | | https://github.com/microsoft/AI_Agents_Hackathon/issues/349
+Konveyor | Best Python Agent | Captures what experienced staff know and answers new joiners' questions from it. | | | | https://github.com/microsoft/AI_Agents_Hackathon/issues/645
+@ Microsoft | Microsoft AI Dev Days Hackathon 2026 | 2026 | https://techcommunity.microsoft.com/blog/azure-events/announcing-the-ai-dev-days-hackathon-winners/4513528
+Quipu | Grand Prize, AI apps and agents | Seven agents watch earthquakes, floods, fires and news to warn Peruvian towns early. | | | |
+PRism | Grand Prize, agentic DevOps | Release gate that asks what a pull request could break and gives a 0 to 100 confidence score. | | | |
+ASTRA | Best Multi-Agent System | Helps online sellers reprice large catalogues quickly and avoid margin loss. From India. | | | |
+TrafficIQ | Best Use of Microsoft Foundry | Brings live traffic into fleet planning for better routes and deliveries. | | | |
+NimbusIQ | Best Azure Integration | Finds what is running in Azure, scores it and says what to fix first. | | | |
+Meister ProPR | Best Enterprise Solution | AI code reviewer for Azure DevOps that flags security and compliance risks inside the pull request. | | | |
+@ Microsoft | Microsoft Agent Academy Hackathon 2026 | 2026 | https://devblogs.microsoft.com/powerplatform/agent-academy-hackathon-winners
+Performance Development Assistant | First place, Recruit track | Turns performance review feedback into a development plan with courses and internal mentors. | Ateina | https://github.com/Ateina/performance-development-assistant | https://www.youtube.com/watch?v=B5tggLGtnqE |
+Meeting Tasks Agent | Second place, Recruit track | Turns a meeting transcript into a clear list of tasks for the team. | hutten358 | https://github.com/hutten358/MeetingTasksAgent | https://www.youtube.com/watch?v=hPbb13zlAx4 |
+Conversational AI Agent for Vehicle Insurance | Third place, Recruit track | Lets customers file a vehicle claim or cancel a policy through a guided chat at any hour. | anupamac985 | https://github.com/anupamac985/Copilot-Insurance-Agent | https://www.youtube.com/watch?v=Jjh_LOcwxMc |
+VendorGuard | First place, Operative track | Checks vendor contracts from inbox to report with several agents. The highest-scoring entry of the event. | experienceswithanishh | https://github.com/experienceswithanishh/vendorguard-copilot-studio | |
+Engagement Hub | Second place, Operative track | Reads client documents for consultancies and saves an analysis with risk flags and a confidence score. | leila-marspooner | https://github.com/leila-marspooner/engagement-hub-agent | https://www.youtube.com/watch?v=Tzn6pMMoEAw |
+FrostByte AI Advisor | Third place, Operative track | Gives ice-cream store managers sales analysis, forecasts and restock orders. | JBearCode | https://github.com/JBearCode/frostbyte-ai-advisor | https://www.youtube.com/watch?v=qGv_eDVM1gQ |
+SprintForge | First place, Special Ops track | AI scrum assistant that turns call notes into sprint plans and creates the work items. | Shrusti13 | https://github.com/Shrusti13/sprint-forge | |
+Calamity Agent | Second place, Special Ops track | Answers questions about nearby hazards with live weather alerts, NASA fire data and maps. | tagr | https://github.com/tagr/CalamityCopilotService | https://www.youtube.com/watch?v=cT6Jr3xLX-I |
+Warehouse Picking Agent | Third place, Special Ops track | Connects an agent to Dynamics 365 so warehouse picking can be read and confirmed by chat. | granjan7779 | https://github.com/granjan7779/rj-mcp-d365-server-2 | https://www.youtube.com/watch?v=XXu6rNQmKAo |
+Copilot Cowork Autonomous ITSM Platform | First place, Cowork Collective track | IT service desk for small companies that sorts and answers tickets inside Microsoft 365. | ninihen1 | https://github.com/ninihen1/copilot-studio-itsm-agent | https://www.youtube.com/watch?v=4oKlENZGW5M |
+Client Kick-off Skill | Second place, Cowork Collective track | Turns a signed proposal into a ready client kickoff: meeting, agenda, document and invoice request. | appieschot | https://github.com/appieschot/client-kickoff-skill | https://www.youtube.com/watch?v=66Od72cKvM0 |
+Team Yaito | Third place, Cowork Collective track | One lead agent runs a team of specialist agents that act as a project management office. | Jirawat-Yaito | https://github.com/Jirawat-Yaito/team-yaito-pmo | https://www.youtube.com/watch?v=Sri1vZOrUAw |
+@ Microsoft | Microsoft Agents League (early 2026) | 2026 | https://techcommunity.microsoft.com/blog/azuredevcommunityblog/agents-league-meet-the-winners/4507503
+CodeSonify | Creative Apps Winner | Turns source code into music: loops become rhythm and bugs sound wrong. | | | | https://github.com/microsoft/agentsleague/issues/36
+CertPrep Multi-Agent System | Reasoning Agents Winner | Eight agents that build and test a study plan for Microsoft certification exams. | | | | https://github.com/microsoft/agentsleague/issues/76
+Whatever AI Assistant | Enterprise Agents Winner | Routes staff questions in Microsoft 365 to HR or IT agents that can also take action. | | | | https://github.com/microsoft/agentsleague/issues/52
+@ Microsoft | Microsoft Agents League, AI Skills Fest 2026 | 2026 | https://techcommunity.microsoft.com/blog/EducatorDeveloperBlog/-agents-league-celebrating-the-builders-who-made-agents-battle-for-glory/4538007
+Afterlogin: The Hunt | Best Overall, $15,000 grand prize | One engine, two uses: a cinematic night in a security operations centre, and a coached training game. | jlynch160 | https://github.com/jlynch160/afterlogin-the-hunt | |
+StudyMate | Best Creative App | Turns a student's own notes into a story-driven revision game with points and progress. | adetorojeremiahfadesayo | https://github.com/adetorojeremiahfadesayo/StudyMate | |
+DELPHAI | Best Reasoning Agent | Council of eleven agents that break a hard question into parts and check each other. | jlynch160 | https://github.com/jlynch160/delphai | |
+Archon | Best Enterprise Agent | Seven agents that turn a small business's raw financial data into advice inside Microsoft Teams. | upgradedev | https://github.com/upgradedev/archon_azure | |
+CivicGrant IQ | Best Use of IQ Tools | Analyses grants with cited sources, specialist agents and guardrails. | JonEricEubanks | https://github.com/JonEricEubanks/CivicGrant-IQ | |
+CLARO | Accessibility winner | Explains public benefits in two languages, with fixed rules checking the AI's reasoning. | jagaor | https://github.com/jagaor/claro | |
+SchemeSaathi | Accessibility winner | Helps people find government health schemes in Indian languages. | red-coder-27 | https://github.com/red-coder-27/SchemeSaathi | |
+Solace | Accessibility winner | Plain-language help with immigration rights, with sources and safe escalation for sensitive cases. | MaksymY11 | https://github.com/MaksymY11/solace-reasoning | |
+Tell My Day | Hack for Good winner | Turns picture symbols into true stories for people who do not speak. | stork066 | https://github.com/stork066/TellMyDay | |
+BRIEF | Hack for Good winner | Checks a research plan for bias and hidden assumptions before work begins. | shiwakshir | https://github.com/shiwakshir/brief-agent | |
+ARGUS | Hack for Good winner | Turns manual know-your-customer screening into cited, auditable risk reports. | iarjunganesh | https://github.com/iarjunganesh/argus | |
+Athenaeum | Top Student | Reasoning agent with a deep safety and test harness of 611 tests. | theCodeForgerHQ | https://github.com/theCodeForgerHQ/msf-reasoning-agent | |
+Narrative Alchemist | Top Student | Four agents that take a creative project from idea to finished piece. | 10ANT | https://github.com/10ANT/narrative-alchemist | |
+CurriculumCraft AI | Top Student | Curriculum planning agent for teachers. | gideonagbavor8 | https://github.com/gideonagbavor8/curriculumcraft-ai | |
+@ Microsoft | Microsoft AI Power Days Agent-a-thon 2026 | 2026 | https://techcommunity.microsoft.com/blog/skills-hub-blog/announcing-the-microsoft-ai-power-days-agent-a-thon-winners/4491675
+LicitaAI | Grand prize winner | Four agents watch Spain's public tenders, score them for a company and draft the proposal. | David Díaz Merino | | |
+Aura | Grand prize winner | Buyer persona agent built in Microsoft 365 Copilot. | Angelo Fabrizio Dileo | | |
+Book Genie | Grand prize winner | Book agent built in Microsoft 365 Copilot. | Steve Glasspool | | |
+NZ Free Course Finder | Grand prize winner | Finds free courses in New Zealand. | Sunny Hwang | | |
+CR Sentinel Agent | Grand prize winner | Agent built in Microsoft Copilot Studio. | Rohit Jagadale | | |
+EU-AI-Act-Compliance-Assessment | Grand prize winner | Assesses a system against the EU AI Act. | Andrejs Karpovs | | |
+Internal Mobility & Skills Opportunity Broker | Grand prize winner | Matches staff skills with openings inside the company. | Salma Kudapali | | |
+PackAgent | Grand prize winner | Agent built in Microsoft Copilot Studio. | Arianna Manchia | | |
+LeadMasterAI | Grand prize winner | Agent built in Microsoft Copilot Studio. | Pablo Santisteban Fernández | | |
+Return-to-Work | Grand prize winner | Return-to-work agent built in Microsoft 365 Copilot. | Sai Sirisha | | |
+Governed Compliance Intelligence System | Grand prize winner | Compliance intelligence with governance built in, on Microsoft Foundry. | Abhishek Tarafdar | | |
+Compliance Intake Orchestrator | Grand prize winner | Compliance intake agent built in Copilot Studio. | Apoorva Vairagi | | |
+@ Microsoft | Inside the Game Developer Hackathon (Microsoft and Premier League) | 2026 | https://techcommunity.microsoft.com/blog/azure-events/announcing-the-inside-the-game-developer-hackathon-winners/4574639
+Pitch Ledger | Grand Prize, First Place | Football commentary where code keeps every number right and AI only tells the story. | Ephraim Cabanlit | https://github.com/pimcabanlit/pitch-ledger | |
+Footballytics | Grand Prize, Second Place | A personal director agent that follows your interests across ten matches at once. | Farquleet Farhat Gondal, Fahad Ramzan, Sheheryar Ramzan | https://github.com/SheheryarRamzan/Footballytics | |
+Matchcut | Best Use of Microsoft Foundry | Makes a voiced highlights film for each fan minutes after the match, with checked facts. | Malik Bello | https://github.com/malikbello/matchcut | |
+Absolute Scenes | Best Enterprise Solution | AI pundit that draws arrows and zones on the pitch as it talks. From India. | Manu Areraa A K | https://github.com/manuareraa/absolute-scenes | |
+MatchCast | Best Multi-Agent System | AI production crew for live football where a separate agent checks every line. From India. | Akshay Pai | https://github.com/Crafted-by-Akshay/matchcast | |
+Talkback | Best Azure Cloud Native Integration | Finds the story behind a statistic and adapts it for different markets. | Yehor Ivashchenko | https://github.com/RaYYeR220/talkback | |
+@ Anthropic | Built with Opus 4.6: Claude Code Hackathon | 2026 | https://claude.com/blog/meet-the-winners-of-our-built-with-opus-4-6-claude-code-hackathon
+CrossBeam | First place | Reads blueprints and correction letters and gives California builders a clear plan to get a permit approved. | Mike Brown | https://github.com/mikeOnBreeze/cc-crossbeam | https://www.youtube.com/watch?v=jHwBkFSvyk0 |
+Elisa | Second place | Lets children build real software by snapping visual blocks together while agents write the code. | Jon McBee | https://github.com/zoidbergclawd/elisa | https://www.youtube.com/watch?v=rsUaz_QAK6o |
+PostVisit.ai | Third place | Explains a diagnosis in plain language after a visit, with the doctor kept in the loop. | Michał Nedoszytko | | https://www.youtube.com/watch?v=V29UCOii2jE |
+TARA | Keep Thinking Prize | Turns dashcam footage of a road into a full investment and equity report. | Kyeyune Kazibwe | https://github.com/Kye256/tara-transport-assessment | https://www.youtube.com/watch?v=GFCrXehS1DE |
+Conductr | Special Prize, Creative Exploration | Browser instrument that listens to your chords and plays drums, bass, melody and harmony live. | Asep Bagja Priandana | https://github.com/nanassound/conductr | https://www.youtube.com/watch?v=X6CqJoyj0kI |
+@ Anthropic | Built with Opus 4.7: Claude Code Hackathon | 2026 | https://www.claude.com/blog/meet-the-winners-of-built-with-opus-4-7-claude-code-hackathon
+Medkit | First place | Simulates patient visits so medical students can practise diagnosis and treatment. | Bedirhan Keskin | https://github.com/bedriyan/medkit-app | |
+Wrench Board | Second place | Guides independent technicians through hard circuit board repairs. | Alexis Chapellier | https://github.com/Junkz3/wrench-board | |
+Maieutic | Third place | Coding editor that stays locked until the student can explain what the program should do. | Paula Vásquez-Henríquez | | |
+Virtual Puppet Theater | Most Creative Use of Opus 4.7 | Your webcam and voice drive a puppet while a second AI puppet talks back. | Rene Hangstrup Møller | https://github.com/rhmoller/virtual-puppet-theater | |
+MaestrIA | Keep Thinking Prize | Photograph a home repair and get a diagnosis, budget and time estimate, built on a master builder's knowledge in Chile. | Benjamin Torralbo | | https://www.youtube.com/watch?v=rkH4AjoTL5Q |
+ARIA | Best Use of Claude Managed Agents | Turns an experienced maintenance engineer's instincts into early warnings for factory machines. | Idriss Benguezzou, Adam Hnaien | https://github.com/zestones/Aria | https://www.youtube.com/watch?v=Hen24w2Jyz4 |
+@ Anthropic | Claude Opus 4.8 Build Day | 2026 | https://claude.com/blog/meet-the-winners-of-our-claude-opus-4-8-build-day-hackathon
+Tekton | First place | Rebuilds lost historic buildings in 3D and links every part to its source. | Holly Tang, Austin Burgess | https://github.com/tangxiya-star/Tekton | |
+Sim Francisco | Second place | Ten thousand simulated residents from census data that can be polled in seconds. | Tanmayi Priya Dasari, Tejas Prabhune | https://github.com/tejasprabhune/simfrancisco | |
+Custom Universe | Third place | Turns one phone photo into an editable, realistic 3D scene for training robots. | Jake Stevens, Mauricio Pereira | https://github.com/jss8649/image-edit-realtime-hackathon | |
+@ NVIDIA | NVIDIA and LlamaIndex Developer Contest | 2024 | https://developer.nvidia.com/llamaindex-developer-contest
+RetainAI | Winner | Plans how to keep each employee, to lower turnover. | Oleksandr Arsentiev | https://github.com/arsentievalex/retain-ai | https://youtu.be/yS0RuteEBoI |
+Plotomatic | Winner | Notebooks that turn one prompt into a full story. | Matthew Williamson | https://github.com/mattwilliamson/Plotomatic | https://www.youtube.com/watch?v=bo-Xm-McIFc |
+ESG Insights AI | Winner | Insights from company sustainability reports. | Dhruv Shah | https://github.com/dhruvshah00/esg-insight-ai-demo | |
+@ NVIDIA | NVIDIA Agent Toolkit Hackathon | 2025 | https://developer.nvidia.com/agentiq-hackathon
+cuOptIQ | Winner | Plans the best forklift routes between storage zones and trucks inside a factory. | Krishna Sai Tarun | https://github.com/SaiTarunChandrupatla/cuOptIQ | https://youtu.be/MebV27ffAXQ |
+OpenCodeReview | Winner | Open-source AI review that looks for security holes in code. | Victor Tong | https://github.com/victortong-git/open-code-review | https://youtu.be/wxGG2Ra0ljI |
+Holistic Travel Assistant | Winner | Several agents that handle flights, hotels, maps and activities for a trip. | Satej Sahu | https://github.com/Satej/my-travel-planner | https://www.youtube.com/watch?v=f-69BnryvuQ |
+@ NVIDIA | Generative AI Agents Developer Contest by NVIDIA and LangChain | 2024 | https://www.nvidia.com/en-us/ai-data-science/generative-ai/developer-contest-with-langchain/
+Agents of Inference | Winner | Contest winner built with NVIDIA and LangChain. Open the code to read how it works. | Brian Caffey | https://github.com/briancaffey/agents-of-inference | |
+AI Personal Trainer | Winner | AI personal trainer, a contest winner built with NVIDIA and LangChain. | Panna Felsen | https://github.com/pannaf/valkyrie | |
+Mystery Manor | Winner | Contest winner built with NVIDIA and LangChain. | Malcolm White | | |
+@ Google | Google Solution Challenge 2023 | 2023 | https://blog.google/technology/developers/google-student-developer-clubs-solution-challenge-2023/
+Wonder Reader | Global top 3 winner | 3D-printed digital braille device that lets teachers send questions to blind students. | Philipus, Jason, Jason, Aric (BINUS University International) | | https://www.youtube.com/watch?v=JViAbPYdxp4 |
+BuzzBusters | Global top 3 winner | Early warning system for outbreaks of diseases carried by mosquitoes. | Sergio Mauricio Nuñez, Saleth Jhoselin Mamani Huanca, Moises David Cisneros Laura, Wendy Nayely Huayhua López | | https://youtu.be/5v0ow3zkSEM |
+HeadHome | Global top 3 winner | Guides people with dementia home and alerts carers and volunteers nearby. | Dao Zheng Chang, Hui Xiang Chay, Jing Xuan Ong, Marc Chern | | https://www.youtube.com/watch?v=peDNWLrffIQ |
+FarmX | People's Choice Award | Helps farmers choose crops, farm precisely and spot crop disease. | Victor Olufemi, Oluwaseun Salako, Lekan Adesina, Festus Idowu | | https://www.youtube.com/watch?v=jZAhNR95f-M |
+@ Google | Google Solution Challenge 2023 | 2023 | https://developers.googleblog.com/2023/07/meet-students-using-google-technologies.html
+Femunity | Global top 10 finalist | Safe and inclusive social space for women, from VIT in India. | Amritansh Sharma, Arin Yadav | | |
+HearSitter | Global top 10 finalist | Alerts deaf parents when their baby cries. | DongJae Kim, Juii Kim, HyoJeong Park, YoungMin Jin | | |
+Project REMORA | Global top 10 finalist | Smart device that tracks water pollution back to where it starts. | Tong En Lim, Shao Qian Choong, Aiman Haziq Bin Hairel Anuar | | |
+ReVita | Global top 10 finalist | Supports people recovering from an organ transplant. | Dias Baimukhanov, Madiyar Moldabayev, Dinmukhamed Nuran, Ansar Serikbayev | | |
+SlugLoop | Global top 10 finalist | Live campus bus tracking for UC Santa Cruz students. | Bill Zhang, Alex Liu, Annie Liu, Nicholas Szwed | | |
+Wonder | Global top 10 finalist | Turns walking into volunteering, such as walking shelter dogs or delivering meals. | Chanho Park, Keo Kim, Boyoung Kim, Sukyung Baek | | |
+@ Google | Google Solution Challenge 2022 | 2022 | https://developers.googleblog.com/2022/07/top-10-winners-demo-Day-2022.html
+BloodCall | Global top 10 finalist | Makes it easy to find and answer nearby requests for blood donors. | Athanasios Bimpas, Georgios Kitsakis, Georgios Kourounis, Stefanos Togias | | |
+Blossom | Global top 10 finalist | Clear, reliable menstrual health education for young girls. | Aditi Sandhu, Het Patel, Mehak Dhaliwal, Jinal Rajawat | | |
+Gateway | Global top 10 finalist | Open digital check-in with an IoT device and a phone app. | ~Hoa Sen University | | |
+GetWage | Global top 10 finalist | Helps daily wage workers in India find work close by. | Aaliya Ali, Aniket Singh, Neenad Sahasrabuddhe, Shivam | | |
+Isak | Global top 10 finalist | Combines jogging with picking up litter. | Choo Chang Woo, Jang Hyeon Wook, Jeong Hyeong Lee, JeongWoo Han | | |
+SaveONE life | Global top 10 finalist | Helps donors find children's homes in Kenya and give what they need. | ~Taita Taveta University | | |
+SIGNify | Global top 10 finalist | Teaches sign language through pictures so deaf and hearing people can talk. | Kavya Mehta, Milind Vishnoi, Mitesh Ghimire, Wentao Zhou | | |
+Starvelp | Global top 10 finalist | Cuts food waste by sharing spare food with people who need it. | Akash Srivastava, Selin Doğa Orhan | | |
+Xtrinsic | Global top 10 finalist | Uses a wearable to spot hard moments and adjust your surroundings to help. | ~University of Freiburg | | |
+Zero-zone | Global top 10 finalist | Lets people with hearing loss practise lip reading anywhere. | ~Sookmyung Women's University | | |
+@ Google | Google Solution Challenge 2021 | 2021 | https://developers.googleblog.com/2021/07/dsc-students-building-better-world.html
+Flow | Global top 10 finalist | Shows clean water sources near you on a map. | ~University of Bamenda | | |
+Helppier | Global top 10 finalist | Connects neighbours who need help with people happy to give it. | ~University of Toronto | | |
+E-Owl | Global top 10 finalist | Online classroom that measures focus so teachers can improve lessons. | ~Future Academy | | |
+SimplAR | Global top 10 finalist | Photograph a hard text and read it in simple language. | ~Technical University of Munich | | |
+Eye of God | Global top 10 finalist | Voice navigation that helps blind people get around on their own. | ~K. J. Somaiya College of Engineering | | |
+Swaasthy | Global top 10 finalist | Health app with medicine reminders, ambulance calls and doctor visits. | ~Chitkara University | | |
+Game Your Fit | Global top 10 finalist | Turns exercise into a game using the phone's motion sensors. | ~BINUS University International | | |
+i-RISE | Global top 10 finalist | Disaster warning and evacuation system for island communities. | ~University of the Philippines Visayas | | |
+DementiCare | Global top 10 finalist | Supports people with dementia and the people who care for them. | ~Nanyang Technological University | | |
+QRegister | Global top 10 finalist | Replaces paper receipts with QR codes. | ~Middle East Technical University | | |
+@ Google | Gemma 3n Impact Challenge | 2025 | https://blog.google/technology/developers/developers-changing-lives-with-gemma-3n/
+Gemma Vision | First Place | Assistant for blind people that sees through a phone strapped to the chest. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/gemma-vision
+Vite Vere Offline | Second Place | Turns pictures into simple spoken steps for people with cognitive disabilities, with no internet. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/vite-vere-offline
+3VA | Third Place | Turns pictograms into rich sentences in one person's own voice. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/3va
+Sixth Sense for Security Guards | Fourth Place | Understands security camera footage well enough to tell real threats from normal movement. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/sixth-sense-for-security-guards-powered-by-googles
+Dream Assistant | The Unsloth Prize | Voice assistant tuned to one person's impaired speech. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/amoritas-assistant-ai-assistant-for-speech-impaire
+LENTERA | The Ollama Prize | Cheap offline server that gives remote schools an AI learning hub over local WiFi. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/lentera-offline-ai-microserver-for-remote-and-rura
+Graph-based Cost Learning and Gemma 3n for Sensing | The LeRobot Prize | Plans how a robot should scan so that it spends less time sensing. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/graphbased-cost-learning-and-gemma-3n-for-sensing
+My (Jetson) Gemma | The NVIDIA Jetson Prize | Voice assistant that knows its surroundings and runs on a small Jetson board. | | | | https://www.kaggle.com/competitions/google-gemma-3n-hackathon/writeups/my-jetson-gemma
+@ Google | Gemma 4 Good Challenge | 2026 | https://blog.google/innovation-and-ai/technology/developers-tools/winning-entries-gemma-4-good-challenge/
+GEM-4 | First Place | Robot arm that helps elderly and disabled people with daily tasks. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/new-writeup-1778618527713
+Trido | Second Place | Whiteboard a teacher controls by voice, with mind maps and quizzes made on the spot. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/trido
+PenguinAgent | Third Place | Offline research tool that studies penguin huddles from video in the field. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/PenguinAgent
+DEMENTOR | Fourth Place | Private companion and sensors for people living with dementia. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/dementor-edge-ai-triage-for-dementia-care
+Acuífero·Vigía | Global Resilience Prize | Offline flood warning from river cameras, sensors and volunteers. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/acuifero4vigia
+TrueVoice | AI Trust & Safety Prize | Spots cloned voices used in phone scams. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/new-writeup-1776369081947
+Gem-Care | Digital Equity & Inclusion Prize | Understands people whose speech is affected by disability. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/gem-care-gemma-4-good-hackathon
+CodeBuddy | Future of Education Prize | Students write Python on paper, take a photo and get it run and explained offline. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/new-writeup-1778344276798
+Project Rosie | Health & Sciences Prize | Helps vets design personal cancer vaccines for dogs. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/new-writeup-1777596440505
+Gilbeot | LiteRT Prize | Walking directions for older people that use landmarks in place of maps. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/gilbeot
+PreVillage | llama.cpp Prize | Voice guide on WhatsApp to government offices in Nepal. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/previllage-a-govspeak-platform
+PathOS | Ollama Prize | Same-day cancer screening of tissue slides for clinics with no internet. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/pathos-getalife
+MindBridge | Unsloth Prize | Mental health screening in regional Hindi dialects for community health workers. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/new-writeup-1779141852948
+KawanIsyarat | Cactus Prize | Two-way translation of Indonesian Sign Language on ordinary phones. | | | | https://www.kaggle.com/competitions/gemma-4-good-hackathon/writeups/kawanisyarat-offline-gemma-4-for-bisindo
+@ Google | MedGemma Impact Challenge | 2026 | https://blog.google/innovation-and-ai/technology/health/med-gemma-impact-challenge/
+EpiCast | 1st place | Turns health workers' notes in West African languages into standard disease alerts. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/new-writeup-1770830823676
+Sunny | 2nd place | Private skin tracker that looks for possible signs of cancer. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/sunny-private-skin-health-tracker
+FieldScreen AI | 3rd place | Tuberculosis screening from X-rays and cough sounds, all on the device. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/fieldscreen-ai
+Tracer | 4th place | Checks doctors' notes against new test results to catch errors. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/new-writeup-1771923230850
+ClinicDx | The Novel Task Prize 1 | Offline diagnostic help inside OpenMRS for clinics in sub-Saharan Africa. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/new-writeup-1771522062957
+UniRad3s | The Novel Task Prize 2 | Spots, outlines and explains findings in radiology scans. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/UniRad3s-reimagining-radiology-with-spot-segment
+BridgeDx | The Edge AI Prize | Offline decision support for first responders, based on WHO and MSF guidance. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/new-writeup-1771945306600
+CaseTwin | Agentic Workflow Prize 1 | Finds past chest X-rays like the current one to speed up referrals. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/new-writeup-1771703368723
+BigTB6 | Agentic Workflow Prize 2 | Voice-led screening for tuberculosis and anaemia. | | | | https://www.kaggle.com/competitions/med-gemma-impact-challenge/writeups/bigtb6
+@ Google | Google Tunix Hack | 2026 | https://developers.googleblog.com/en/how-the-community-trained-gemma-to-think-with-tunix-and-tpus/
+G-RaR | 1st Place | Trains Gemma to reason step by step with rewards from a scoring rubric. | | | | https://www.kaggle.com/competitions/google-tunix-hackathon/writeups/new-writeup-1768107128907
+Pinocchio-1B | 2nd Place | Turns a 1B model into a reasoning model in nine hours of TPU time. | | | | https://www.kaggle.com/competitions/google-tunix-hackathon/writeups/new-writeup-1767940008062
+IDEA-E Distillation | 3rd Place | Teaches a 2B model a structured way to reason about ethics. | | | | https://www.kaggle.com/competitions/google-tunix-hackathon/writeups/idea-e-distillation-with-curriculum-guided-grpo
+@ Samsung | Samsung Solve for Tomorrow India 2026 | 2026 | https://news.samsung.com/in/four-teams-win-%e2%82%b92-crore-at-samsung-solve-for-tomorrow-2026
+QuantHunt | Winner, AI Living for India | Finds encryption that quantum computers could break, so organisations can prepare. | ~Raebareli, Uttar Pradesh | | |
+morphism | Winner, Health and Education | Helps autistic people read emotions from small facial and behavioural signals. | ~Raipur, Chhattisgarh | | |
+Sentinel | Winner, Environmental Sustainability (team InnoBotix) | Solar-powered device that warns villages when wildlife comes close. | ~New Delhi | | |
+Somatrace | Winner, Sport and Tech | Wearable that measures spine angle and load to prevent sports injuries. | ~Hyderabad, Telangana | | |
+@ Samsung | Samsung Solve for Tomorrow India 2024 | 2024 | https://news.samsung.com/in/samsung-india-announces-winners-for-solve-for-tomorrow-2024-team-eco-tech-innovator-wins-community-champion-award-team-metal-wins-environment-champion-award
+Eco Tech Innovator | Community Champion, ₹25 lakh | Fair access to safe drinking water. | ~Golaghat, Assam | | |
+METAL | Environment Champion, ₹50 lakh | Removes arsenic from ground water. | ~Udupi, Karnataka | | |
+@ Samsung | Samsung Solve for Tomorrow India 2023 | 2023 | https://news.samsung.com/in/top-3-teams-from-surat-nagpur-and-golaghat-with-a-beach-cleaning-robot-an-ai-tool-to-help-women-choose-stem-and-a-low-cost-personal-cooling-device-win-samsung-solve-for-tomorrow-2023
+Sweep | National top 3 winner | Robot that cleans beaches and sorts the waste. | Aditi Tapariya, Harshil Mistry, Vaibhav Gupta (NIT Surat) | | |
+Stemly | National top 3 winner | Conversational AI that encourages women to choose science and engineering. | Yash Yadav | | |
+Kavach | National top 3 winner | Low-cost neckband that cools people who work outdoors. | Mukkabir Rahman, Ankush Yadav, Varsha KJ | | |
+@ Samsung | Samsung Solve for Tomorrow India 2022 | 2022 | https://news.samsung.com/in/girls-trio-from-port-blair-teams-get-a-total-grant-of-inr-1-crore-6-month-incubation-a
+Sputnik Brain | National top 3 winner | Wearable that lowers stress with safe brain modulation. | Shankar Srinivasan | | |
+Udaan | National top 3 winner | Affordable, washable sanitary pads made from sugarcane waste. | Prisha Dubey, Anupriya Nayak, Vanalika Konwar | | |
+Alpha Monitor | National top 3 winner | Wristband that watches over people with Alzheimer's and alerts carers. | Hemesh Chadalavada | | |

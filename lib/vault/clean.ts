@@ -7,6 +7,7 @@
  *  - hackathon_dates: "May 19 - Jul 21, 2025" style strings parsed to a start/end date
  */
 import type { pastProjects } from '@/lib/db/schema';
+import type { Verified } from './types';
 
 export type NewPastProject = typeof pastProjects.$inferInsert;
 
@@ -112,8 +113,27 @@ export function cleanVaultRecord(raw: RawVaultRecord): NewPastProject | null {
     github: safeLink(raw.github),
     demo: safeLink(raw.demo),
     video: safeVideo(raw.video),
+    award: orNull(str(raw.prizes).slice(0, 300)),
+    announcement: safeLink(raw.announcement),
   };
 }
+
+/** What scripts/check-vault.ts found for a row: v = a(nnouncement), p(roject) or u(nconfirmed); 0 = that link is dead. */
+export type VaultChecks = { checkedAt: string; rows: Record<string, { v: string; video?: 0; repo?: 0 }> };
+const VERDICT: Record<string, Verified> = { a: 'announcement', p: 'project', u: 'unconfirmed' };
+
+export function applyChecks(rows: NewPastProject[], checks: VaultChecks): NewPastProject[] {
+  const at = new Date(`${checks.checkedAt}T00:00:00Z`);
+  return rows.map((r) => {
+    const c = checks.rows[r.uid];
+    if (!c) return { ...r, verified: null, verifiedAt: null };
+    const verified = VERDICT[c.v] ?? null;
+    return { ...r, video: c.video === 0 ? null : r.video, github: c.repo === 0 ? null : r.github, verified, verifiedAt: at, announcement: verified === 'announcement' ? r.sourceUrl : r.announcement };
+  });
+}
+/** Rows read off an announcement are confirmed by it. */
+export const confirmed = (rows: NewPastProject[], checkedAt: string): NewPastProject[] =>
+  rows.map((r) => ({ ...r, verified: 'announcement' as const, verifiedAt: new Date(`${checkedAt}T00:00:00Z`) }));
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 

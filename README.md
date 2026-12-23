@@ -25,10 +25,11 @@ Unstop, Devfolio, Devpost, HackerEarth, MLH, Hack Club, Meetup and Luma (tech ev
 |---|---|
 | `/today` | Phone home: next dates, builds, what to apply to |
 | `/` | The board |
-| `/h/[id]` | One hackathon: dates, notes, links, similar past winners |
+| `/h/[id]` | One hackathon: dates, notes, links, and past projects to search and read (this organiser's first) |
 | `/tracker` | My list, by stage; add one yourself |
 | `/builds` | Progress of Claude Code projects |
-| `/winners` | 3,177 past winners, and matching against your problem statement |
+| `/winners` | 3,711 past winners to search, and matching against your problem statement |
+| `/winners/[uid]` | One project: video, the team's write-up, links, and how the win was checked |
 | `/inbox`, `/settings` | Notifications, reminder times, keys, site status |
 
 ## Run it
@@ -47,7 +48,7 @@ npm run dev:local
 | `npm run test:neon` | Same suite on the Neon test branch |
 | `npm run lint`, `npm run build` | Checks |
 | `npm run db:migrate` | Applies migrations to `DATABASE_URL_UNPOOLED` |
-| `npm run db:seed-vault -- --prod` | Loads past winners |
+| `npm run db:seed-vault -- --prod` | Loads past winners (the vault, plus `data/winners-added.json`), then redoes the matches |
 
 ## Daily and hourly jobs
 

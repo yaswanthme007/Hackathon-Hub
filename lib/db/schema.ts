@@ -5,6 +5,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AdapterAccountType } from 'next-auth/adapters';
 import type { AiReview, ValueReason } from '@/lib/value/types';
+import type { Verified } from '@/lib/vault/types';
 
 // ---- Auth.js tables (verbatim from @auth/drizzle-adapter's Postgres schema) ----
 export const users = pgTable('user', {
@@ -355,6 +356,12 @@ export const pastProjects = pgTable(
     github: text('github'),
     demo: text('demo'),
     video: text('video'),
+    award: text('award'), // as the source words it
+    announcement: text('announcement'), // page that names the winner
+    story: text('story'), // the team's write-up as markdown; fetched from their repository when somebody first opens it
+    storyAt: timestamp('story_at', { withTimezone: true }),
+    verified: text('verified').$type<Verified>(), // where the win is stated; null = never checked
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
     // relies on immutable_array_to_string from drizzle/0000
     search: tsvector('search').generatedAlwaysAs(
       sql`setweight(to_tsvector('english', coalesce(title,'')),'A') || setweight(to_tsvector('english', coalesce(tagline,'') || ' ' || coalesce(hackathon_name,'') || ' ' || coalesce(company,'')),'B') || setweight(to_tsvector('english', immutable_array_to_string(tags,' ') || ' ' || immutable_array_to_string(themes,' ') || ' ' || coalesce(domain,'')),'C')`,
@@ -365,6 +372,7 @@ export const pastProjects = pgTable(
     index('past_projects_search_gin').using('gin', t.search),
     index('past_projects_tags_gin').using('gin', t.tags),
     index('past_projects_year_idx').on(t.year),
+    index('past_projects_hackathon_url_idx').on(t.hackathonUrl),
   ],
 );
 

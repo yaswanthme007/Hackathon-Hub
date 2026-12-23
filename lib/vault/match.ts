@@ -6,6 +6,7 @@ import { and, eq, like, sql, getTableColumns, or } from 'drizzle-orm';
 import type { Db } from '@/lib/jobs/heartbeat';
 import { db as defaultDb } from '@/lib/db';
 import { listings, pastProjects, psMatches } from '@/lib/db/schema';
+import { topicsOf } from './announced';
 
 type AnyDb = Db;
 
@@ -19,12 +20,16 @@ export type ScoreTarget = {
   rank?: number;
 };
 
-const { search: _search, ...projectCols } = getTableColumns(pastProjects);
-export type PastProjectRow = Omit<typeof pastProjects.$inferSelect, 'search'>;
+/** Everything a list needs: not the search index, and not the write-up, which can be long. */
+const { search: _search, story: _story, ...projectCols } = getTableColumns(pastProjects);
+export { projectCols };
+export type PastProjectRow = Omit<typeof pastProjects.$inferSelect, 'search' | 'story'>;
 export type Match = { project: PastProjectRow; score: number; why: string };
 
 const STOP = new Set(
-  'a an and are as at be but by for from has have in into is it its of on or our that the their this to we with you your will can not more all any using use based new via app apps platform'.split(' '),
+  ('a an and are as at be but by for from has have in into is it its of on or our that the their this to we with you your will can not more all any using use based new via app apps platform '
+  // words every hackathon page uses; they say nothing about the topic
+  + 'hackathon hackathons hack challenge challenges event events team teams together participants participant participate registration register registrations submission submissions submit prize prizes winner winners win date dates venue edition round rounds idea ideas real-world world problem problems solution solutions build building built create innovative innovation innovators innovate students student college university institute technology national india future one time get make experience opportunity opportunities project projects person people across work working day days hours online offline join selection process application applications certificate certificates mentors mentorship judges judging criteria rules eligibility members member maximum minimum').split(' '),
 );
 const MAX_TERMS = 25;
 const CANDIDATE_CAP = 300;
@@ -66,7 +71,7 @@ async function search(q: ScoreQuery, limit: number, database: AnyDb, cap = CANDI
   if (!terms.length && !tags.length && !domains.length) return [];
 
   const tsq = terms.length ? sql`websearch_to_tsquery('english', ${terms.join(' or ')})` : null;
-  const rank = tsq ? sql<number>`ts_rank_cd(${pastProjects.search}, ${tsq})` : sql<number>`0`;
+  const rank = tsq ? sql<number>`ts_rank(${pastProjects.search}, ${tsq})` : sql<number>`0`;
   const conds = [
     tsq ? sql`${pastProjects.search} @@ ${tsq}` : undefined,
     tags.length ? sql`array(select lower(x) from unnest(${pastProjects.tags}) x) && ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`,`)}]::text[]` : undefined,
@@ -98,11 +103,13 @@ export async function matchText(text: string, tags: string[] = [], limit = 12, d
 export async function computeMatches(listingId: string, database: AnyDb = defaultDb, cap = CANDIDATE_CAP): Promise<number> {
   const [l] = await database.select().from(listings).where(eq(listings.id, listingId)).limit(1);
   if (!l) return 0;
-  const hasText = l.tags.length > 0 || l.domains.length > 0 || !!l.description?.trim();
+  // most Indian listings come without tags, so read the topics off the page text; with neither, any "match" would be chance
+  const domains = l.domains.length || l.tags.length ? l.domains : topicsOf(`${l.title} ${l.description ?? ''} ${l.detail ?? ''}`);
+  const hasText = l.tags.length > 0 || domains.length > 0;
   const q: ScoreQuery = {
     terms: hasText ? extractTerms(`${l.title} ${l.description ?? ''} ${l.tags.join(' ')} ${l.domains.join(' ')}`) : [],
     tags: l.tags,
-    domains: l.domains,
+    domains,
   };
   const top = hasText ? await search(q, 12, database, cap) : [];
   const del = database.delete(psMatches).where(eq(psMatches.listingId, listingId));
@@ -140,11 +147,12 @@ export async function computeMatchesForPending(limit = 50, database: AnyDb = def
     )
     .orderBy(sql`(${listings.matchedHash} is null) desc`, sql`${listings.valueScore} desc`, sql`${listings.firstSeenAt} desc`)
     .limit(limit);
-  let done = 0;
-  for (const r of rows) {
-    if (opts.deadlineMs != null && Date.now() - started > opts.deadlineMs) break;
-    await computeMatches(r.id, database);
-    done++;
-  }
+  let done = 0, next = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < rows.length && (opts.deadlineMs == null || Date.now() - started <= opts.deadlineMs)) {
+      await computeMatches(rows[next++].id, database);
+      done++;
+    }
+  }));
   return done;
 }

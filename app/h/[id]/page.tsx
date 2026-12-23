@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { ExternalLink } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { Dates } from '@/components/Dates';
+import { HackathonProjects } from '@/components/HackathonProjects';
 import { ManualTools } from '@/components/ManualForm';
 import { MyNotes } from '@/components/MyNotes';
 import { Reasons } from '@/components/Reasons';
@@ -13,7 +14,7 @@ import { requireUserId } from '@/lib/auth/require';
 import { placeOf, SOURCE_LABEL, whenOf } from '@/lib/listings/show';
 import { getPrefs } from '@/lib/notify/prefs';
 import { formatInTz } from '@/lib/time/format';
-import { getListingDetail, getListingWinners } from '@/lib/vault/queries';
+import { getListingDetail, getListingProjects, getListingWinners, listingProjectsSchema } from '@/lib/vault/queries';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -28,9 +29,11 @@ export default async function ListingPage({ params }: Props) {
   const { id } = await params;
   const now = new Date();
   const userId = await requireUserId();
-  const [d, winners, prefs] = await Promise.all([getListingDetail(userId, id), getListingWinners(userId, id), userId ? getPrefs(userId) : null]);
+  const [d, winners, projects, prefs] = await Promise.all([getListingDetail(userId, id), getListingWinners(userId, id), getListingProjects(userId, id, listingProjectsSchema.parse({})), userId ? getPrefs(userId) : null]);
   if (!d) notFound();
   const { listing: l, milestones, tracked } = d;
+  const shown = new Set(projects?.elsewhere ? [] : projects?.items.map((p) => p.uid));
+  const similar = (winners ?? []).filter((p) => !shown.has(p.uid)).slice(0, 6);
   const tz = prefs?.tz;
   const w = whenOf(l, now);
   const ai = l.ai;
@@ -86,10 +89,18 @@ export default async function ListingPage({ params }: Props) {
               <p className="mt-2 max-w-prose whitespace-pre-line break-words">{about.length > 2500 ? `${about.slice(0, 2500).trimEnd()}…` : about}</p>
             </section>
           )}
-          <section>
-            <h2 className="text-xl font-bold">Similar past winners</h2>
-            {winners?.length ? <div className="mt-3"><WinnerList items={winners.slice(0, 6)} /></div> : <p className="mt-2 text-muted">None matched yet.</p>}
-          </section>
+          {projects && (
+            <section>
+              <h2 className="text-xl font-bold">Projects to learn from</h2>
+              <HackathonProjects listingId={l.id} first={projects.elsewhere && similar.length ? { ...projects, items: [] } : projects} />
+            </section>
+          )}
+          {similar.length > 0 && (
+            <section>
+              <h2 className="text-xl font-bold">Similar ideas that won elsewhere</h2>
+              <div className="mt-3"><WinnerList items={similar} /></div>
+            </section>
+          )}
         </div>
         <aside className="space-y-10">
           <Dates listingId={l.id} items={milestones} tz={tz} signedIn={!!userId} />

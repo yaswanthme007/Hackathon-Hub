@@ -1,4 +1,5 @@
 import { normalizeUrl } from '@/lib/listings/normalize';
+import { decodeEntities } from '@/lib/text/entities';
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -27,17 +28,17 @@ export function toDate(v: unknown): Date | null {
 
 export function stripHtml(html: unknown, max?: number): string | null {
   if (typeof html !== 'string') return null;
-  let text = html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#36;/g, '$')
-    .replace(/\s+/g, ' ')
-    .trim();
+  let text = decodeEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
   if (max && text.length > max) text = text.slice(0, max);
   return text || null;
+}
+
+/** Like stripHtml, but paragraphs and list items keep their own lines, for text somebody will read. */
+export function htmlToText(html: unknown, max?: number): string | null {
+  if (typeof html !== 'string') return null;
+  const lined = html.replace(/\s+/g, ' ').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<br\s*\/?>|<\/(?:p|div|h[1-6]|ul|ol|tr|table|section)>/gi, '\n').replace(/<[^>]*>/g, ' ');
+  const text = decodeEntities(lined).replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/\n+(?=• )/g, '\n').trim();
+  return (max ? text.slice(0, max) : text) || null;
 }
 
 /** normalizeUrl that returns null instead of throwing; only https URLs are accepted. */
