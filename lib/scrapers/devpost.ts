@@ -1,4 +1,5 @@
 import type { ListingInput } from '@/lib/listings/types';
+import { maxAmountInr } from '@/lib/value/money';
 import { politeGet, sleep } from './http';
 import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml } from './util';
 
@@ -75,7 +76,8 @@ export function normalizeDevpost(raw: unknown): ListingInput[] {
       description: stripHtml(c.tagline ?? c.description, 400),
       imageUrl: thumb ? (thumb.startsWith('//') ? `https:${thumb}` : thumb) : null,
       organizer: str(c.organization_name),
-      prizeText: stripHtml(c.prize_amount),
+      prizeText: stripHtml(c.prize_amount)?.replace(/([$€£₹])\s+/, '$1') ?? null,
+      prizeInr: maxAmountInr(stripHtml(c.prize_amount)),
       tags: stringList(c.themes),
       mode: online ? 'online' : 'offline',
       location: online ? null : loc,

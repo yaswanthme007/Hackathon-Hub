@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { ListingInput } from '@/lib/listings/types';
+import { SOURCE_NAMES, type ListingInput } from '@/lib/listings/types';
 
 const upsert = vi.hoisted(() => vi.fn());
 const beatMock = vi.hoisted(() => vi.fn());
@@ -46,6 +46,16 @@ describe('runScrape', () => {
     expect(upsert).toHaveBeenCalledTimes(1);
     expect(upsert.mock.calls[0][0]).toEqual(rows);
     expect(beatMock).toHaveBeenCalledWith('scrape', expect.objectContaining({ ok: false }), fakeDb);
+  });
+
+  it('one failing source out of three keeps the run healthy but is reported', async () => {
+    const good = async () => [row('a')];
+    const r = await runScrape({
+      db: fakeDb, sources: ['devpost', 'devfolio', 'mlh'],
+      scrapers: { devpost: async () => { throw new Error('boom'); }, devfolio: good, mlh: good },
+    });
+    expect(r.ok).toBe(true);
+    expect(r.results.devpost).toEqual({ ok: false, count: 0, error: 'boom' });
   });
 
   it('times out a hanging source after 90s without blocking others', async () => {
@@ -95,11 +105,11 @@ describe('runScrape', () => {
 });
 
 describe('defaultSources', () => {
-  it('excludes unstop by default', () => {
-    expect(defaultSources({})).toEqual(['devpost', 'hackerearth', 'devfolio']);
+  it('uses every source by default', () => {
+    expect(defaultSources({})).toEqual([...SOURCE_NAMES]);
   });
   it('falls back to defaults when SCRAPE_SOURCES has no valid names', () => {
-    expect(defaultSources({ SCRAPE_SOURCES: 'bogus, ,nope' })).toEqual(['devpost', 'hackerearth', 'devfolio']);
+    expect(defaultSources({ SCRAPE_SOURCES: 'bogus, ,nope' })).toEqual([...SOURCE_NAMES]);
   });
   it('reads SCRAPE_SOURCES, ignoring unknown entries', () => {
     expect(defaultSources({ SCRAPE_SOURCES: 'unstop, devpost,bogus' })).toEqual(['unstop', 'devpost']);

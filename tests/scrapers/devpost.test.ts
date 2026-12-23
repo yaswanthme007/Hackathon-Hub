@@ -37,7 +37,7 @@ describe('normalizeDevpost', () => {
     expect(items[0].winnersAnnounced).toBe(false);
   });
   it('strips html from prize text and absolutizes image', () => {
-    expect(items[0].prizeText).toBe('₹ 35,000');
+    expect(items[0].prizeText).toBe('₹35,000');
     expect(items[0].imageUrl?.startsWith('https://')).toBe(true);
   });
   it('maps online from displayed_location; registrationDeadline = end', () => {

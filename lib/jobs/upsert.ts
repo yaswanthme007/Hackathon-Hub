@@ -25,7 +25,7 @@ function insertMilestone(database: Db, source: string, externalId: string, m: Ms
   return database.execute(sql`
     insert into milestones (listing_id, user_id, kind, name, due_at, tz, is_estimated, origin, external_key)
     select l.id, null, ${m.kind}::milestone_kind, ${m.name}, ${m.dueAt.toISOString()}::timestamptz, ${m.tz ?? 'Asia/Kolkata'},
-           false, 'scraped'::milestone_origin, ${m.externalKey}
+           ${m.isEstimated ?? false}, 'scraped'::milestone_origin, ${m.externalKey}
     from listings l where l.source = ${source}::source and l.external_id = ${externalId}
     on conflict (listing_id, external_key) do nothing`);
 }
@@ -80,6 +80,7 @@ export async function upsertListings(
     const hash = contentHash(row);
     const prizeUsd = parsePrizeUsd(row.prizeText);
     const base = {
+      kind: row.kind ?? ('hackathon' as const),
       source: row.source,
       externalId: row.externalId,
       url: row.url,
@@ -99,6 +100,10 @@ export async function upsertListings(
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       winnersAnnounced: row.winnersAnnounced ?? false,
+      detail: row.detail ?? null,
+      prizeInr: row.prizeInr ?? null,
+      career: row.career ?? false,
+      opensExpectedAt: row.opensExpectedAt ?? null,
       contentHash: hash,
       lastSeenAt: now,
       updatedAt: now,
@@ -107,7 +112,7 @@ export async function upsertListings(
       inserted++;
       const id = randomUUID();
       const g: unknown[] = [database.insert(listings).values({ ...base, id }).onConflictDoNothing()];
-      for (const m of deriveMilestones({ id, registrationDeadline: row.registrationDeadline, endsAt: row.endsAt })) {
+      for (const m of deriveMilestones({ id, kind: row.kind, registrationDeadline: row.registrationDeadline, startsAt: row.startsAt, endsAt: row.endsAt, opensExpectedAt: row.opensExpectedAt })) {
         g.push(insertMilestone(database, row.source, row.externalId, m));
       }
       groups.push(g);
@@ -131,7 +136,10 @@ export async function upsertListings(
     // milestones from the merged view (null incoming dates keep stored ones; missing never deletes)
     const merged = {
       id: stored.id,
+      kind: stored.kind,
       timezone: stored.timezone,
+      startsAt: (patch.startsAt as Date | undefined) ?? stored.startsAt,
+      opensExpectedAt: (patch.opensExpectedAt as Date | undefined) ?? stored.opensExpectedAt,
       registrationDeadline: (patch.registrationDeadline as Date | undefined) ?? stored.registrationDeadline,
       endsAt: (patch.endsAt as Date | undefined) ?? stored.endsAt,
     };

@@ -1,10 +1,11 @@
 import { and, isNotNull, lt, ne, notExists, eq, sql } from 'drizzle-orm';
 import { db as defaultDb } from '@/lib/db';
 import { listings, scrapeRuns, userListings } from '@/lib/db/schema';
-import type { ListingInput, Source } from '@/lib/listings/types';
+import { SOURCE_NAMES, type ListingInput, type Source } from '@/lib/listings/types';
 import { SCRAPERS } from '@/lib/scrapers';
 import { beat, type Db } from './heartbeat';
 import { upsertListings } from './upsert';
+import { refreshValues } from '@/lib/value/refresh';
 import { computeMatchesForPending } from '@/lib/vault/match';
 
 const SOURCE_TIMEOUT_MS = 90_000;
@@ -35,7 +36,7 @@ async function runSource(name: Source, scraper: Scraper): Promise<SourceResult> 
   }
 }
 
-const FALLBACK_SOURCES: Source[] = ['devpost', 'hackerearth', 'devfolio'];
+const FALLBACK_SOURCES: Source[] = [...SOURCE_NAMES];
 
 export function defaultSources(env: Record<string, string | undefined> = process.env): Source[] {
   const raw = env.SCRAPE_SOURCES;
@@ -94,6 +95,14 @@ export async function runScrape(
     console.error('computeMatchesForPending failed:', errMsg(e));
   }
 
+  // value scores and cross-site duplicates; the board reads these
+  let valueError: string | undefined;
+  try {
+    await refreshValues(database);
+  } catch (e) {
+    valueError = `value refresh failed: ${errMsg(e)}`;
+  }
+
   // cleanup: old, non-manual, unreferenced listings
   let cleanupError: string | undefined;
   try {
@@ -110,11 +119,14 @@ export async function runScrape(
   }
 
   const failed = Object.entries(results).filter(([, r]) => !r.ok);
-  const ok = failed.length === 0 && !logError && !cleanupError;
+  // One blocked site must not turn the daily run red for good; half or more failing does.
+  // Every failure is still logged per source in scrape_runs and shown in Settings.
+  const ok = failed.length * 2 < sources.length && !logError && !cleanupError && !valueError;
   const errors = [
     ...failed.map(([s, r]) => `${s}: ${r.error}`),
     ...(logError ? [logError] : []),
     ...(cleanupError ? [cleanupError] : []),
+    ...(valueError ? [valueError] : []),
   ];
   const durationMs = Date.now() - started;
   await beat('scrape', { ok, error: errors.length ? errors.join('; ') : undefined, durationMs }, database);

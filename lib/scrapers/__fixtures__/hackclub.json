@@ -1,0 +1,35 @@
+[
+ {
+  "id": "34dIqD",
+  "name": "Godawari Hacks 2.0",
+  "website": "https://hack.godawari.edu.np",
+  "start": "2026-12-26T11:00:00.000Z",
+  "end": "2026-12-27T17:45:00.000Z",
+  "city": "Īṭahari̇̄",
+  "country": "Nepal",
+  "virtual": false,
+  "hybrid": false
+ },
+ {
+  "id": "pMkIJX",
+  "name": "Syntax Hacks 2026",
+  "website": "https://www.syntaxhacks.org",
+  "start": "2026-12-14T05:00:00.000Z",
+  "end": "2027-01-17T22:00:00.000Z",
+  "city": null,
+  "country": null,
+  "virtual": true,
+  "hybrid": false
+ },
+ {
+  "id": "3kjIky",
+  "name": "NextGen STEM Hackathon",
+  "website": "https://www.nextgenstem.xyz/",
+  "start": "2026-12-26T23:59:00.000Z",
+  "end": "2027-01-02T23:59:00.000Z",
+  "city": null,
+  "country": null,
+  "virtual": true,
+  "hybrid": false
+ }
+]

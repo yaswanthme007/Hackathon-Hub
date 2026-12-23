@@ -25,7 +25,7 @@ export const DEFAULT_PREFS: Prefs = {
 };
 
 export type Channel = 'push' | 'email' | 'inbox';
-export type NotifType = 'reminder' | 'deadline_changed' | 'new_round' | 'results' | 'digest';
+export type NotifType = 'reminder' | 'deadline_changed' | 'new_round' | 'results' | 'digest' | 'build';
 
 /** What a sender gets: display fields + the dedupe key (Resend idempotency key). */
 export type OutgoingNotif = {

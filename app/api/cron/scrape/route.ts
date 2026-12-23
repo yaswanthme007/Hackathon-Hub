@@ -3,12 +3,11 @@ import { z } from 'zod';
 import { isCronAuthorized } from '@/lib/http/cronAuth';
 import { badRequest, unauthorized } from '@/lib/http/json';
 import { runScrape } from '@/lib/jobs/scrape';
-import type { Source } from '@/lib/listings/types';
+import { SOURCE_NAMES } from '@/lib/listings/types';
 
 export const maxDuration = 300;
 
-const SOURCES = ['unstop', 'devfolio', 'devpost', 'hackerearth'] as const satisfies readonly Source[];
-const bodySchema = z.object({ sources: z.array(z.enum(SOURCES)).optional() }).strict();
+const bodySchema = z.object({ sources: z.array(z.enum(SOURCE_NAMES)).optional() }).strict();
 
 export async function GET(req: Request) {
   if (!isCronAuthorized(req)) return unauthorized();

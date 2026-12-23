@@ -4,6 +4,7 @@ import {
   smallint, text, timestamp, unique, uuid,
 } from 'drizzle-orm/pg-core';
 import type { AdapterAccountType } from 'next-auth/adapters';
+import type { AiReview, ValueReason } from '@/lib/value/types';
 
 // ---- Auth.js tables (verbatim from @auth/drizzle-adapter's Postgres schema) ----
 export const users = pgTable('user', {
@@ -49,7 +50,9 @@ export const verificationTokens = pgTable(
 );
 
 // ---- Enums ----
-export const sourceEnum = pgEnum('source', ['unstop', 'devfolio', 'devpost', 'hackerearth', 'manual']);
+export const sourceEnum = pgEnum('source', [
+  'unstop', 'devfolio', 'devpost', 'hackerearth', 'manual', 'mlh', 'hackclub', 'meetup', 'luma', 'watchlist',
+]);
 export const modeEnum = pgEnum('mode', ['online', 'offline', 'hybrid']);
 export const kindEnum = pgEnum('kind', ['hackathon', 'event']);
 export const stageEnum = pgEnum('stage', ['saved', 'applied', 'shortlisted', 'accepted', 'rejected']);
@@ -92,6 +95,18 @@ export const listings = pgTable(
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     contentHash: text('content_hash'),
     matchedHash: text('matched_hash'),
+    // value scoring (lib/value): rules first, AI review on top
+    detail: text('detail'),
+    prizeInr: integer('prize_inr'),
+    career: boolean('career').notNull().default(false),
+    opensExpectedAt: timestamp('opens_expected_at', { withTimezone: true }),
+    valueScore: smallint('value_score').notNull().default(0),
+    valueTier: text('value_tier').$type<'top' | 'good' | 'hidden'>().notNull().default('hidden'),
+    valueReasons: jsonb('value_reasons').$type<ValueReason[]>().notNull().default(sql`'[]'::jsonb`),
+    valueFlags: text('value_flags').array().notNull().default(sql`'{}'::text[]`),
+    ai: jsonb('ai').$type<AiReview>(),
+    analyzedHash: text('analyzed_hash'),
+    dupOf: uuid('dup_of'),
     analysisStatus: text('analysis_status').notNull().default('pending'),
     analyzedAt: timestamp('analyzed_at', { withTimezone: true }),
     search: tsvector('search').generatedAlwaysAs(
@@ -108,6 +123,7 @@ export const listings = pgTable(
     index('listings_registration_deadline_idx').on(t.registrationDeadline),
     index('listings_ends_at_idx').on(t.endsAt),
     index('listings_created_by_idx').on(t.createdBy),
+    index('listings_kind_value_idx').on(t.kind, t.valueTier, t.valueScore),
   ],
 );
 
@@ -166,7 +182,7 @@ export const heartbeats = pgTable('heartbeats', {
 // ---- enums (v2) ----
 export const milestoneKindEnum = pgEnum('milestone_kind', ['registration', 'submission', 'round', 'results', 'other']);
 export const milestoneOriginEnum = pgEnum('milestone_origin', ['scraped', 'ai', 'user']);
-export const notifTypeEnum = pgEnum('notif_type', ['reminder', 'deadline_changed', 'new_round', 'results', 'digest']);
+export const notifTypeEnum = pgEnum('notif_type', ['reminder', 'deadline_changed', 'new_round', 'results', 'digest', 'build']);
 export const notifChannelEnum = pgEnum('notif_channel', ['push', 'email', 'inbox']);
 export const notifStatusEnum = pgEnum('notif_status', ['pending', 'sending', 'sent', 'failed', 'skipped']);
 export const emailModeEnum = pgEnum('email_mode', ['digest', 'important']);
@@ -242,7 +258,7 @@ export const notifications = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'cascade' }), // null for build updates
     milestoneId: uuid('milestone_id').references(() => milestones.id, { onDelete: 'cascade' }),
     type: notifTypeEnum('type').notNull(),
     channel: notifChannelEnum('channel').notNull(),
@@ -274,6 +290,42 @@ export const apiTokens = pgTable('api_tokens', {
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---- builds: projects made with Claude Code, reported by scripts/hub-report.mjs ----
+export const buildStateEnum = pgEnum('build_state', ['building', 'blocked', 'finished']);
+export const builds = pgTable(
+  'builds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(), // stable per project folder, chosen by the reporter
+    name: text('name').notNull(),
+    goal: text('goal'),
+    listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'set null' }),
+    percent: smallint('percent').notNull().default(0),
+    state: buildStateEnum('state').notNull().default('building'),
+    done: text('done').array().notNull().default(sql`'{}'::text[]`),
+    inProgress: text('in_progress').array().notNull().default(sql`'{}'::text[]`),
+    next: text('next').array().notNull().default(sql`'{}'::text[]`),
+    blockers: text('blockers').array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('builds_user_key_uq').on(t.userId, t.key)],
+);
+
+export const buildUpdates = pgTable(
+  'build_updates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    buildId: uuid('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+    percent: smallint('percent').notNull(),
+    state: buildStateEnum('state').notNull(),
+    note: text('note').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('build_updates_build_created_idx').on(t.buildId, t.createdAt)],
+);
 
 // ---- past winners ----
 export const pastProjects = pgTable(
@@ -348,3 +400,5 @@ export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type Milestone = typeof milestones.$inferSelect;
 export type NewMilestone = typeof milestones.$inferInsert;
+export type Build = typeof builds.$inferSelect;
+export type BuildUpdate = typeof buildUpdates.$inferSelect;

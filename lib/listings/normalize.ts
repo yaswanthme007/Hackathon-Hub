@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Listing, NewListing } from '@/lib/db/schema';
+import { INR_PER_USD } from '@/lib/value/money';
 import type { ListingInput } from './types';
 
-const INR_PER_USD = 83.33;
 const DEADLINE_THRESHOLD_MS = 5 * 60 * 1000;
 
 export function normalizeUrl(raw: string): string {
@@ -51,13 +51,14 @@ export function diffListing(stored: Listing, incoming: ListingInput): { patch: P
   const patch: Record<string, unknown> = {};
   const changes: Change[] = [];
 
-  const plain = ['url', 'title', 'description', 'imageUrl', 'organizer', 'prizeText', 'mode', 'location', 'city', 'country', 'participants'] as const;
+  const plain = ['url', 'title', 'description', 'imageUrl', 'organizer', 'prizeText', 'mode', 'location', 'city', 'country', 'participants', 'detail', 'prizeInr', 'career', 'opensExpectedAt'] as const;
   for (const k of plain) {
     const nv = incoming[k];
     if (nv === null || nv === undefined) continue;
     // 0 participants means "unknown" when we already have a positive stored value
     if (k === 'participants' && nv === 0 && (stored.participants ?? 0) > 0) continue;
-    if (stored[k] !== nv) patch[k] = nv;
+    const ov = stored[k];
+    if (ov instanceof Date && nv instanceof Date ? ov.getTime() !== nv.getTime() : ov !== nv) patch[k] = nv;
   }
   const storedTags = stored.tags ?? [];
   // empty incoming tags mean "unknown" when stored tags exist

@@ -1,4 +1,5 @@
 import type { ListingInput } from '@/lib/listings/types';
+import { formatInr, maxAmountInr } from '@/lib/value/money';
 import { politePost, sleep } from './http';
 import { PAGE_DELAY_MS, dedupeByExternalId, isRecord, num, safeUrl, str, stringList, stripHtml, toDate } from './util';
 
@@ -19,6 +20,9 @@ export function normalizeDevfolio(raw: unknown): ListingInput[] {
 
     const setting = isRecord(s.hackathon_setting) ? s.hackathon_setting : {};
     const online = s.is_online !== false;
+    const detail = stripHtml(s.desc, 6000);
+    // Devfolio has no prize total, so read the amount written next to the word "prize"
+    const cash = maxAmountInr(detail, /prize|bount|reward|\bwin\b|\bpool\b/i);
 
     out.push({
       source: 'devfolio',
@@ -28,7 +32,7 @@ export function normalizeDevfolio(raw: unknown): ListingInput[] {
       description: str(s.tagline) ?? stripHtml(s.desc, 400),
       imageUrl: str(s.cover_img),
       organizer: str(s.hosted_by),
-      prizeText: null,
+      prizeText: cash ? formatInr(cash) : null,
       tags: stringList(s.themes),
       mode: online ? 'online' : 'offline',
       location: online ? null : str(s.location),
@@ -39,6 +43,9 @@ export function normalizeDevfolio(raw: unknown): ListingInput[] {
       startsAt: toDate(s.starts_at),
       endsAt: toDate(s.ends_at),
       winnersAnnounced: typeof setting.winner_announced === 'boolean' ? setting.winner_announced : null,
+      detail,
+      prizeInr: cash,
+      career: /\b(ppo|ppi|pre[- ]?placement|internship (?:offer|opportunit)\w*|job offers?|interview opportunit\w*)\b/i.test(detail ?? ''),
     });
   }
   return out;
