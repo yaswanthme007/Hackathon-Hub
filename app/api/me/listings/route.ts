@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { requireUserId } from '@/lib/auth/require';
+import { requireUserId, requireUserIdOrToken } from '@/lib/auth/require';
 import { badRequest, notFound, readJson, unauthorized } from '@/lib/http/json';
 import { getPipeline, removeFromPipeline, setStage } from '@/lib/pipeline/queries';
 import { removeBodySchema, setStageBodySchema } from '@/lib/pipeline/schemas';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const userId = await requireUserId();
+export async function GET(req: Request) {
+  const userId = await requireUserIdOrToken(req);
   if (!userId) return unauthorized();
   return NextResponse.json(await getPipeline(userId));
 }

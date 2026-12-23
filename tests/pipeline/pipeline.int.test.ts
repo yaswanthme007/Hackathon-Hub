@@ -96,6 +96,6 @@ describe('pipeline routes (no db)', () => {
   it('unauthenticated GET /api/me/listings -> 401', async () => {
     authMock.mockResolvedValue(null);
     const { GET } = await import('@/app/api/me/listings/route');
-    expect((await GET()).status).toBe(401);
+    expect((await GET(new Request('http://localhost/api/me/listings'))).status).toBe(401);
   });
 });
