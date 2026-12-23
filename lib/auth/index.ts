@@ -31,6 +31,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   session: { strategy: 'jwt' },
+  pages: { signIn: '/signin', error: '/signin' },
   callbacks: {
     signIn({ user, profile }) {
       return canSignIn(profile, user.email);

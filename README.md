@@ -1,6 +1,6 @@
 # HackathonHub
 
-A private app for one person: shows only the hackathons and tech events worth applying to, reminds you before every date, and shows how far each project built with Claude Code has got. Sign-in is limited to the emails in `ALLOWED_EMAILS` (Google, Auth.js v5).
+A private app for one person: shows only the hackathons and tech events worth applying to, reminds you before every date, and shows how far each project built with Claude Code has got. Every page and API needs a Google sign-in with an email in `ALLOWED_EMAILS` (`proxy.ts`); the list is read on every request, so an email taken off it loses access as soon as the change is deployed.
 
 ## What counts as worth it
 

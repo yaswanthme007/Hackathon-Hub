@@ -53,9 +53,14 @@ describe.skipIf(!url)('personal access tokens (test branch)', () => {
     const { GET } = await import('@/app/api/me/listings/route');
     const { id, token } = await createToken(uid, 'nofi2', db as never);
     const mk = () => new Request('http://x/api/me/listings', { headers: { authorization: `Bearer ${token}` } });
+    vi.stubEnv('ALLOWED_EMAILS', `${uid}@example.test`);
     expect((await GET(mk())).status).toBe(200);
+    vi.stubEnv('ALLOWED_EMAILS', 'someone-else@example.test'); // owner taken off the list
+    expect((await GET(mk())).status).toBe(401);
+    vi.stubEnv('ALLOWED_EMAILS', `${uid}@example.test`);
     await revokeToken(uid, id, db as never);
     expect((await GET(mk())).status).toBe(401);
+    vi.unstubAllEnvs();
     vi.doUnmock('@/lib/db');
     vi.doUnmock('@/lib/auth');
   });

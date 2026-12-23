@@ -62,7 +62,7 @@ export default async function SettingsPage() {
           {services.map((s) => <li key={s.name} className="flex flex-wrap justify-between gap-x-4 py-2.5"><span className="font-semibold">{s.name}</span><span className={s.on ? 'text-go' : 'text-muted'}>{s.on ? 'On' : s.off}</span></li>)}
         </ul>
       </Section>
-      <form className="border-t border-line pt-8" action={async () => { 'use server'; await signOut({ redirectTo: '/' }); }}><Button type="submit" look="secondary">Sign out</Button></form>
+      <form className="border-t border-line pt-8" action={async () => { 'use server'; await signOut({ redirectTo: '/signin' }); }}><Button type="submit" look="secondary">Sign out</Button></form>
     </Page>
   );
 }

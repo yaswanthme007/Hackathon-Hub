@@ -34,12 +34,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <img src="/icon.svg" alt="" width={30} height={30} />
               <span className="pt-0.5">HackathonHub</span>
             </Link>
-            <div className="ml-auto"><TopNav unread={unread} /></div>
-            <HeaderExtras />
+            {userId && <><div className="ml-auto"><TopNav unread={unread} /></div><HeaderExtras /></>}
           </div>
         </header>
         <main id="main" tabIndex={-1} className="pb-24 outline-none lg:pb-10">{children}</main>
-        <BottomNav unread={unread} />
+        {userId && <BottomNav unread={unread} />}
       </body>
     </html>
   );
