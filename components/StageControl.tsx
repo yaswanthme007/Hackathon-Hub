@@ -24,7 +24,7 @@ export function StageControl({ id, stage, title, onBoard, signedIn }: { id: stri
             const v = e.target.value;
             void run(() => (v === 'remove' ? api('/api/me/listings', 'DELETE', { listingId: id }) : api('/api/me/listings', 'POST', { listingId: id, stage: v })));
           }}
-          className={cn('min-h-10 cursor-pointer rounded-md px-3 pt-0.5 font-semibold disabled:opacity-60', onBoard ? 'bg-board-raise text-sign' : 'border border-line bg-surface')}
+          className={cn('min-h-10 w-36 cursor-pointer rounded-md px-3 pt-0.5 font-semibold disabled:opacity-60', onBoard ? 'bg-board-raise text-sign' : 'border border-line bg-surface')}
         >
           {Object.entries(STAGE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           <option value="remove">Remove from my list</option>

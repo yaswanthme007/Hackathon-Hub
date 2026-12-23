@@ -10,6 +10,17 @@ const CHUNK = 100;
 /** "Hack The Future 3.0!" and "hack the future 3.0" are the same event on two sites. */
 export const titleKey = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 
+const REPEATS = 3;
+/** Organisers with several open listings whose only pull is a promised internship: volume, not value. */
+export function repeatOrganisers(rows: { organizer: string | null; reasons: { kind: string }[]; tier: string }[]): Set<string> {
+  const n = new Map<string, number>();
+  for (const r of rows) {
+    const org = r.organizer?.trim().toLowerCase();
+    if (org && r.tier !== 'hidden' && r.reasons.length === 1 && r.reasons[0].kind === 'career') n.set(org, (n.get(org) ?? 0) + 1);
+  }
+  return new Set([...n].filter(([, c]) => c >= REPEATS).map(([o]) => o));
+}
+
 type DupRow = { id: string; title: string; source: string; valueScore: number; tracked: boolean; endsAt: Date | null; registrationDeadline: Date | null };
 
 /** Maps each duplicate to the copy to show: the tracked one, else the better scored, else the stable first id. */
@@ -50,6 +61,13 @@ export async function refreshValues(database: Db = defaultDb, now = new Date()):
     .where(and(ne(listings.source, 'manual'), or(isNull(listings.endsAt), gte(listings.endsAt, new Date(now.getTime() - DAY)))));
 
   const scored = rows.map((r) => ({ r, v: scoreListing(r, r.ai) }));
+  const repeat = repeatOrganisers(scored.map(({ r, v }) => ({ organizer: r.organizer, reasons: v.reasons, tier: v.tier })));
+  for (const { r, v } of scored) {
+    if (v.reasons.length === 1 && v.reasons[0].kind === 'career' && r.ai?.career !== true && repeat.has(r.organizer?.trim().toLowerCase() ?? '')) {
+      v.tier = 'hidden';
+      v.flags.push('repeat_organiser');
+    }
+  }
   const dups = findDuplicates(scored.map(({ r, v }) => ({ ...r, valueScore: v.score })));
   const updates = scored.flatMap(({ r, v }) => {
     const dupOf = dups.get(r.id) ?? null;

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { companyIn, scoreListing, type Scorable } from '@/lib/value/score';
 import type { AiReview } from '@/lib/value/types';
 import { formatInr, maxAmountInr } from '@/lib/value/money';
-import { findDuplicates } from '@/lib/value/refresh';
+import { findDuplicates, repeatOrganisers } from '@/lib/value/refresh';
 
 const L = (o: Partial<Scorable> = {}): Scorable => ({
   source: 'unstop', kind: 'hackathon', title: 'Some Hack', organizer: 'Some College', description: null, detail: null,
@@ -101,5 +101,26 @@ describe('findDuplicates', () => {
   it('same site, or dates far apart, are different events', () => {
     expect(findDuplicates([r('a', 'unstop'), r('b', 'unstop')]).size).toBe(0);
     expect(findDuplicates([r('a', 'unstop', { endsAt: new Date('2027-01-01') }), r('b', 'devpost', { endsAt: new Date('2027-06-01') })]).size).toBe(0);
+  });
+});
+
+describe('mistakes seen on live data (2026-12-23)', () => {
+  const l = { source: 'devpost', kind: 'hackathon' as const, title: 'X', organizer: null, description: null, detail: null, prizeInr: 600_000, career: false, mode: 'offline' as const, location: 'Vietnam', city: null, country: null };
+  it('a web address in the title is not a sponsor', () => {
+    expect(companyIn('305 CodeFest 305Hackathons.vercel.app', null)).toBeNull();
+    expect(companyIn('Build with Vercel', null)).toBe('Vercel');
+  });
+  it('a worldwide listing with no country is not assumed to be in India', () => {
+    expect(scoreListing(l, null)).toMatchObject({ tier: 'hidden', flags: expect.arrayContaining(['far']) });
+    expect(scoreListing({ ...l, location: 'Pune, India' }, null).tier).not.toBe('hidden');
+    expect(scoreListing({ ...l, source: 'unstop', location: 'Pune' }, null).tier).not.toBe('hidden');
+    expect(scoreListing({ ...l, location: 'Bengaluru' }, null).tier).not.toBe('hidden');
+  });
+  it('hand-checked watchlist entries carry no eligibility warning', () => {
+    expect(scoreListing({ ...l, source: 'watchlist', mode: 'online' }, null).flags).toEqual([]);
+  });
+  it('spots organisers who post the same internship promise again and again', () => {
+    const c = (organizer: string, kinds = ['career'], tier = 'good') => ({ organizer, reasons: kinds.map((kind) => ({ kind })), tier });
+    expect([...repeatOrganisers([c('Mill'), c('mill '), c('Mill'), c('IIT'), c('IIT'), c('Big', ['career', 'cash']), c('Big', ['career', 'cash']), c('Big', ['career', 'cash'])])]).toEqual(['mill']);
   });
 });

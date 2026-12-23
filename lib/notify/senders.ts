@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import { Resend } from 'resend';
 import type { EmailResult, OutgoingNotif, PushResult, PushSub, Senders } from './types';
 
@@ -18,7 +18,7 @@ export function realSenders(env: Env = process.env): Senders {
     async push(sub: PushSub, n: OutgoingNotif): Promise<PushResult> {
       if (!pushReady) return 'skipped';
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.dedupeKey }),
           {

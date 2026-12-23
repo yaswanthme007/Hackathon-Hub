@@ -40,10 +40,12 @@ export function companyIn(title: string, organizer: string | null): string | nul
     if (m) return m[0];
   }
   if (BORROWED.test(org) || BORROWED.test(title)) return null;
-  return title.match(COMPANY)?.[0] ?? null;
+  return title.replace(/\b[\w-]+(?:\.[\w-]+)+\b/g, ' ').match(COMPANY)?.[0] ?? null; // "x.vercel.app" is an address, not a sponsor
 }
 
-const isIndia = (c: string | null) => !c || /^(in|ind|india)$/i.test(c.trim());
+/** Indian sites leave the country out; on a worldwide site a missing country says nothing. */
+const inIndia = (l: Pick<Scorable, 'country' | 'location' | 'source'>) =>
+  l.country?.trim() ? /^(in|ind|india)$/i.test(l.country.trim()) : !GLOBAL.has(l.source) || /\bindia\b/i.test(l.location ?? '');
 
 export function scoreListing(
   l: Scorable,
@@ -72,7 +74,7 @@ export function scoreListing(
     score += 25;
   }
   if (company) {
-    reasons.push({ kind: 'bigtech', label: `Run by or with ${company}` });
+    reasons.push({ kind: 'bigtech', label: `Run by or with ${company[0].toUpperCase()}${company.slice(1)}` });
     score += 20;
   } else if (l.source === 'watchlist') {
     reasons.push({ kind: 'bigtech', label: 'On your watchlist' });
@@ -85,10 +87,10 @@ export function scoreListing(
   }
 
   const has = (k: ValueReason['kind']) => reasons.some((r) => r.kind === k);
-  const nearby = l.mode === 'online' || l.mode === null || (HOME_CITY.test(`${l.city ?? ''} ${l.location ?? ''}`) && isIndia(l.country));
+  const nearby = l.mode === 'online' || l.mode === null || (HOME_CITY.test(`${l.city ?? ''} ${l.location ?? ''}`) && (!l.country || inIndia(l)));
   let show = reasons.length > 0;
   if (!nearby) {
-    const worthIt = isIndia(l.country)
+    const worthIt = inIndia(l)
       ? l.kind === 'hackathon' && ((cash >= CASH_FAR && !unproven) || career || abroad)
       : abroad;
     if (!worthIt) {
@@ -100,7 +102,7 @@ export function scoreListing(
   if (ai?.indiaEligible === false) {
     flags.push('not_eligible');
     show = false;
-  } else if (GLOBAL.has(l.source) && ai?.indiaEligible !== true) flags.push('eligibility_unknown');
+  } else if (GLOBAL.has(l.source) && l.source !== 'watchlist' && ai?.indiaEligible !== true) flags.push('eligibility_unknown');
 
   score = Math.min(99, Math.round(score));
   const tier: ValueTier = !show ? 'hidden' : score >= TOP_SCORE && !flags.includes('prize_unverified') ? 'top' : 'good';

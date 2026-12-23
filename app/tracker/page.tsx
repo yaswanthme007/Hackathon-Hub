@@ -22,7 +22,7 @@ export default async function TrackerPage() {
   const sorted = [...items].sort((a, b) => (a.next ? Date.parse(a.next.dueAt) : far) - (b.next ? Date.parse(b.next.dueAt) : far));
 
   return (
-    <Page title="My list" lead={stats.total ? `${stats.applied + stats.shortlisted} in progress, ${stats.saved} still to apply, ${stats.accepted} won or accepted.` : undefined} actions={<AddManual />}>
+    <Page title="My list" lead={stats.total ? 'Sorted by the next date. Reminders go out before each one.' : undefined} actions={<AddManual />}>
       {!stats.total && (
         <Empty title="Nothing on your list yet">
           <p>Save something from the board and its dates will show up here, with reminders before each one.</p>

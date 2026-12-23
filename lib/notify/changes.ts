@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { listingChanges, listings, milestones, notificationPrefs, notifications, userListings, users } from '@/lib/db/schema';
 import type { Db } from '@/lib/jobs/heartbeat';
 import { formatInr } from '@/lib/value/money';
@@ -59,7 +59,7 @@ export async function queueNewFinds(db: Db, now = new Date()): Promise<number> {
     .select({ id: listings.id, title: listings.title, inr: listings.prizeInr, at: listings.firstSeenAt, closes: listings.registrationDeadline, dup: listings.dupOf })
     .from(listings)
     .where(and(eq(listings.valueTier, 'top'), gt(listings.firstSeenAt, new Date(now.getTime() - 48 * 3_600_000))))
-    .orderBy(asc(listings.registrationDeadline));
+    .orderBy(desc(listings.valueScore));
   const fresh = found.filter((f) => !f.dup && (!f.closes || f.closes > now));
   if (!fresh.length) return 0;
   const prefs = await prefsMap(db);

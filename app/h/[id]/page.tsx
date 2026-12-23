@@ -41,17 +41,19 @@ export default async function ListingPage({ params }: Props) {
   return (
     <article className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <section className="on-board rounded-lg bg-board p-5 text-board-ink sm:p-8">
-        <h1 className="max-w-4xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{l.title}</h1>
-        <p className="mt-1 text-board-muted">{[l.organizer, placeOf(l)].filter(Boolean).join(', ')}</p>
-        <div className="mt-6 flex flex-wrap items-start gap-x-14 gap-y-6">
-          <div>
-            {w.kind === 'open' ? <p>No closing date given.<br />Check the page for dates.</p>
-              : w.kind === 'expected' ? <p><b>Not open yet.</b><br />Usually opens around {formatInTz(w.at, tz, { month: 'long', year: 'numeric' })}. This is an estimate.</p>
-              : <><p className="mb-1.5 text-sm text-board-muted">{w.at > now ? VERB[w.kind] : 'Closed'}</p><FlapTime due={w.at} now={now} tz={tz} /></>}
+        <div className="flex flex-col gap-x-14 gap-y-7 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{l.title}</h1>
+            <p className="mt-1 text-board-muted">{[l.organizer, placeOf(l)].filter(Boolean).join(', ')}</p>
+            <div className="mt-5">
+              <Reasons reasons={l.valueReasons} flags={l.valueFlags} />
+              {!l.valueReasons.length && l.prizeText && <p>Prize: {l.prizeText}</p>}
+            </div>
           </div>
-          <div className="max-w-md">
-            <Reasons reasons={l.valueReasons} flags={l.valueFlags} />
-            {!l.valueReasons.length && l.prizeText && <p>Prize: {l.prizeText}</p>}
+          <div className="shrink-0">
+            {w.kind === 'open' ? <p>No closing date given.<br />Check the page for dates.</p>
+              : w.kind === 'expected' ? <p className="max-w-xs"><b>Not open yet.</b><br />Usually opens around {formatInTz(w.at, tz, { month: 'long', year: 'numeric' })}. This is an estimate.</p>
+              : <><p className="mb-2 text-board-muted">{w.at > now ? VERB[w.kind] : 'Closed'}</p><FlapTime due={w.at} now={now} tz={tz} size="xl" /></>}
           </div>
         </div>
         <div className="mt-7 flex flex-wrap items-center gap-3">

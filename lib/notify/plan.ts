@@ -91,6 +91,17 @@ function slots(m: PlanMilestone, prefs: Prefs, now: Date): Slot[] {
   return offsets.map((o) => ({ key: String(o), offsetMin: o, fire: new Date(due - o * MIN), alive: t < due }));
 }
 
+/** Many sites close registration and submission at the same moment. That is one reminder, not two. */
+function mergeSameMoment(ms: PlanMilestone[]): PlanMilestone[] {
+  const key = (m: PlanMilestone) => `${m.userId}|${m.listingId}|${m.dueAt.getTime()}`;
+  const registration = new Set(ms.filter((m) => m.kind === 'registration').map(key));
+  const submission = new Set(ms.filter((m) => m.kind === 'submission').map(key));
+  return ms.flatMap((m) => {
+    if (m.kind === 'registration' && submission.has(key(m))) return [];
+    return m.kind === 'submission' && registration.has(key(m)) ? [{ ...m, name: 'Registration and submission close' }] : [m];
+  });
+}
+
 export function planReminders(input: {
   now: Date;
   milestones: PlanMilestone[];
@@ -106,7 +117,7 @@ export function planReminders(input: {
   const tz = safeTz(prefs.tz);
   const out: PlannedNotif[] = [];
 
-  for (const m of milestones) {
+  for (const m of mergeSameMoment(milestones)) {
     let chosen = slots(m, prefs, now).filter((s) => s.alive && s.fire.getTime() >= lo && s.fire.getTime() <= hi);
     if (gapped && chosen.length > 1) chosen = [chosen.reduce((a, b) => (b.offsetMin < a.offsetMin ? b : a))];
 

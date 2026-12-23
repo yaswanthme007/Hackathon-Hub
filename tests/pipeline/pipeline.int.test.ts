@@ -54,6 +54,22 @@ describe.skipIf(!url)('pipeline (test branch)', () => {
     expect(await q.deleteManualListing(A, listingId)).toBe('ok');
   });
 
+  it('a hackathon added by hand gets dates, and editing moves them in place', async () => {
+    const [d1, d2] = ['2030-01-05T10:00:00.000Z', '2030-01-09T10:00:00.000Z'];
+    const { listingId } = await q.createManualListing(A, { title: 'By hand', registrationDeadline: d1 });
+    const dates = () => sql`select id, external_key, due_at from milestones where listing_id = ${listingId} order by due_at`;
+    const [first] = await dates();
+    expect(first.external_key).toBe('reg');
+    expect((await q.getPipeline(A)).items.find((i) => i.listing.id === listingId)?.next).toEqual({ name: 'Registration closes', dueAt: d1 });
+    await q.updateManualListing(A, listingId, { registrationDeadline: d2, endsAt: d2 });
+    const moved = await dates();
+    expect(moved).toHaveLength(2);
+    expect(moved.find((m) => m.external_key === 'reg')?.id).toBe(first.id);
+    await q.updateManualListing(A, listingId, { registrationDeadline: null });
+    expect((await dates()).map((m) => m.external_key)).toEqual(['sub']);
+    await q.deleteManualListing(A, listingId);
+  });
+
   it('links to an existing scraped listing by normalized url', async () => {
     const before = await sql`select count(*)::int as n from listings`;
     const r = await q.createManualListing(B, { title: 'dup', url: 'https://Unstop.com/hackathons/x/?utm=1' });

@@ -138,7 +138,7 @@ export async function computeMatchesForPending(limit = 50, database: AnyDb = def
         opts.externalIdPrefix ? like(listings.externalId, `${opts.externalIdPrefix}%`) : undefined,
       ),
     )
-    .orderBy(sql`(${listings.matchedHash} is null) desc`, sql`${listings.firstSeenAt} desc`)
+    .orderBy(sql`(${listings.matchedHash} is null) desc`, sql`${listings.valueScore} desc`, sql`${listings.firstSeenAt} desc`)
     .limit(limit);
   let done = 0;
   for (const r of rows) {

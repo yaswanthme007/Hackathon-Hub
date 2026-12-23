@@ -7,7 +7,7 @@ import { Reasons } from './Reasons';
 import type { StageName } from '@/lib/pipeline/stages';
 import { StageControl } from './StageControl';
 
-const COLS = 'lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem_8.5rem_9.5rem] lg:items-center lg:gap-x-5';
+const COLS = 'lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)_16rem_8rem_9rem] lg:items-center lg:gap-x-5';
 
 function When({ l, now, tz, row }: { l: ListingView; now: Date; tz?: string; row: number }) {
   const w = whenOf(l, now);
@@ -17,7 +17,7 @@ function When({ l, now, tz, row }: { l: ListingView; now: Date; tz?: string; row
   return (
     <div>
       {w.kind !== 'closes' && <p className="mb-1 text-sm text-board-muted">{w.kind === 'opens' ? 'Opens in' : 'Starts in'}</p>}
-      <FlapTime due={w.at} now={now} tz={tz} row={row} />
+      <FlapTime due={w.at} now={now} tz={tz} row={row} size="lg" />
     </div>
   );
 }
@@ -39,8 +39,9 @@ export function Board({ items, stages, now, tz, signedIn, caption }: { items: Li
               <p className="text-[0.9375rem] text-board-muted">{l.organizer && l.organizer !== l.title ? `${l.organizer}, on ${SOURCE_LABEL[l.source]}` : `On ${SOURCE_LABEL[l.source]}`}</p>
             </div>
             {l.valueReasons.length || l.valueFlags.length ? <Reasons reasons={l.valueReasons} flags={l.valueFlags} /> : <p className="text-[0.9375rem] text-board-muted">Nothing that meets your rules</p>}
-            <p className="text-[0.9375rem]">{placeOf(l)}</p>
-            <div className="relative z-10 lg:justify-self-end">
+            <p className="hidden text-[0.9375rem] lg:block">{placeOf(l)}</p>
+            <div className="relative z-10 flex items-center justify-between gap-4 lg:justify-self-end">
+              <p className="text-[0.9375rem] lg:hidden">{placeOf(l)}</p>
               <StageControl id={l.id} stage={stages.get(l.id) ?? null} title={l.title} onBoard signedIn={signedIn} />
             </div>
           </li>

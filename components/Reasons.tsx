@@ -4,6 +4,7 @@ import type { ValueKind, ValueReason } from '@/lib/value/types';
 const ICON: Record<ValueKind, LucideIcon> = { cash: IndianRupee, career: Briefcase, bigtech: Building2, abroad: PlaneTakeoff };
 const CAUTION: Record<string, string> = {
   prize_unverified: 'Prize not verified', eligibility_unknown: 'Check that India is eligible', not_eligible: 'India is not eligible', far: 'Far from your cities',
+  repeat_organiser: 'Organiser posts many near-identical ones',
 };
 
 export function Reasons({ reasons, flags }: { reasons: ValueReason[]; flags: string[] }) {

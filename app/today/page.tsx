@@ -39,7 +39,7 @@ export default async function TodayPage() {
             <ol className="on-board overflow-hidden rounded-lg bg-board text-board-ink">
               {dates.map((d, i) => (
                 <li key={d.id} className="relative flex items-center gap-4 border-b border-board-line px-4 py-3 last:border-0 hover:bg-board-raise">
-                  <div className="w-36 shrink-0"><FlapTime due={d.dueAt} now={now} tz={prefs.tz} row={i} /></div>
+                  <div className="w-32 shrink-0"><FlapTime due={d.dueAt} now={now} tz={prefs.tz} row={i} /></div>
                   <div className="min-w-0"><p className="font-bold leading-snug"><Link href={`/h/${d.id}`} className="after:absolute after:inset-0">{d.title}</Link></p><p className="text-sm text-board-muted">{d.name}</p></div>
                 </li>
               ))}

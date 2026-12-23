@@ -41,6 +41,13 @@ describe('planReminders', () => {
     expect([...keys].map((k) => k.split(':')[4]).sort()).toEqual(['1440', '180', '4320']);
   });
 
+  it('registration and submission at the same moment give one reminder; different moments give two', () => {
+    const now = at(DUE, -3 * HOUR);
+    const run = (reg: Date) => planReminders({ now, milestones: [ms({ id: 'r', kind: 'registration', name: 'Registration closes', dueAt: reg }), ms()], prefs: { ...DEFAULT_PREFS, push: false }, lastTickAt: at(now, -HOUR) });
+    expect(run(DUE).map((n) => n.title)).toEqual(['Registration and submission close in 3h — HackX']);
+    expect(run(at(DUE, MIN))).toHaveLength(2);
+  });
+
   it('titles for 3 days / 1 day / generic offsets', () => {
     const titleAt = (off: number, prefs: Prefs = DEFAULT_PREFS) => {
       const now = at(DUE, -off * MIN);

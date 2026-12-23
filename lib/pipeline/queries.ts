@@ -3,6 +3,7 @@ import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { listings, milestones, userListings, userMilestoneDone } from '@/lib/db/schema';
 import { listingCols, type ListingView } from '@/lib/listings/columns';
+import { deriveMilestones } from '@/lib/milestones/derive';
 import { normalizeUrl } from '@/lib/listings/normalize';
 import { isUuid, STAGES, type ChatLink, type ManualListingInput, type ManualListingPatch, type PipelinePatch } from './schemas';
 
@@ -133,6 +134,8 @@ export async function createManualListing(
     }
   }
   const id = randomUUID();
+  // without these a listing added by hand would never get a reminder
+  const dates = deriveMilestones({ id, registrationDeadline: toDate(input.registrationDeadline) ?? null, endsAt: toDate(input.endsAt) ?? null });
   await db.batch([
     db.insert(listings).values({
       id,
@@ -152,6 +155,7 @@ export async function createManualListing(
       endsAt: toDate(input.endsAt) ?? null,
     }),
     db.insert(userListings).values({ userId, listingId: id, stage }),
+    ...(dates.length ? [db.insert(milestones).values(dates)] : []),
   ]);
   return { listingId: id, linkedExisting: false };
 }
@@ -168,8 +172,24 @@ export async function updateManualListing(userId: string, id: string, patch: Man
     .update(listings)
     .set(set)
     .where(and(eq(listings.id, id), eq(listings.source, 'manual'), eq(listings.createdBy, userId)))
-    .returning({ id: listings.id });
-  return rows.length ? 'ok' : 'not_found';
+    .returning({ id: listings.id, registrationDeadline: listings.registrationDeadline, endsAt: listings.endsAt });
+  if (!rows.length) return 'not_found';
+  await syncManualDates(rows[0]);
+  return 'ok';
+}
+
+/** Moves dates in place so ticks and sent reminders keep pointing at the same row. */
+async function syncManualDates(l: { id: string; registrationDeadline: Date | null; endsAt: Date | null }) {
+  const want = deriveMilestones(l);
+  const have = await db.select({ id: milestones.id, key: milestones.externalKey, dueAt: milestones.dueAt }).from(milestones)
+    .where(and(eq(milestones.listingId, l.id), eq(milestones.origin, 'scraped')));
+  for (const w of want) {
+    const h = have.find((x) => x.key === w.externalKey);
+    if (!h) await db.insert(milestones).values(w).onConflictDoNothing();
+    else if (h.dueAt.getTime() !== w.dueAt.getTime()) await db.update(milestones).set({ dueAt: w.dueAt, updatedAt: new Date() }).where(eq(milestones.id, h.id));
+  }
+  const gone = have.filter((h) => !want.some((w) => w.externalKey === h.key)).map((h) => h.id);
+  if (gone.length) await db.delete(milestones).where(inArray(milestones.id, gone));
 }
 
 export async function deleteManualListing(userId: string, id: string): Promise<Result> {

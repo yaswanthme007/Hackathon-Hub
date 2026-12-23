@@ -87,20 +87,20 @@ export async function runScrape(
     logError = `scrape_runs insert failed: ${errMsg(e)}`;
   }
 
-  // similar-winner matches for new/changed listings; best-effort, never fails the scrape
-  try {
-    const budget = Math.max(0, Math.min(60_000, SCRAPE_BUDGET_MS - (Date.now() - started) - 30_000));
-    await computeMatchesForPending(50, database, { deadlineMs: budget });
-  } catch (e) {
-    console.error('computeMatchesForPending failed:', errMsg(e));
-  }
-
   // value scores and cross-site duplicates; the board reads these
   let valueError: string | undefined;
   try {
     await refreshValues(database);
   } catch (e) {
     valueError = `value refresh failed: ${errMsg(e)}`;
+  }
+
+  // similar-winner matches for new/changed listings; best-effort, never fails the scrape
+  try {
+    const budget = Math.max(0, Math.min(60_000, SCRAPE_BUDGET_MS - (Date.now() - started) - 30_000));
+    await computeMatchesForPending(50, database, { deadlineMs: budget });
+  } catch (e) {
+    console.error('computeMatchesForPending failed:', errMsg(e));
   }
 
   // cleanup: old, non-manual, unreferenced listings

@@ -45,8 +45,10 @@ export function BoardFilters({ q }: { q: ListListingsQuery }) {
           <Button type="submit" look="secondary" aria-label="Search"><Search aria-hidden="true" /></Button>
         </form>
       </div>
-      <Choices label="Why it is worth it" options={REASONS} value={q.reason} href={(v) => boardHref(q, { reason: v })} />
-      <Choices label="Where" options={PLACES} value={q.place} href={(v) => boardHref(q, { place: v })} />
+      <div className="space-y-2 lg:flex lg:justify-between lg:space-y-0">
+        <Choices label="Why it is worth it" options={REASONS} value={q.reason} href={(v) => boardHref(q, { reason: v })} />
+        <Choices label="Where" options={PLACES} value={q.place} href={(v) => boardHref(q, { place: v })} />
+      </div>
     </div>
   );
 }
