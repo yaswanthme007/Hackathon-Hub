@@ -1,52 +1,70 @@
 # HackathonHub
 
-A personal, private hackathon tracker for a single owner: listings from several platforms, a personal application pipeline, and (in later phases) problem-statement analysis, past winners, and reminders. Sign-in is restricted to an allowlist of emails (`ALLOWED_EMAILS`) via Google (Auth.js v5, JWT sessions).
+A private app for one person: shows only the hackathons and tech events worth applying to, reminds you before every date, and shows how far each project built with Claude Code has got. Sign-in is limited to the emails in `ALLOWED_EMAILS` (Google, Auth.js v5).
 
-## Sources
+## What counts as worth it
 
-Scraped by default: **Devpost**, **HackerEarth**, **Devfolio**.
+Rules live in `lib/value/score.ts`:
 
-**Unstop** currently returns HTTP 403 to our identifying User-Agent. We deliberately do not spoof a browser, so Unstop is excluded from default runs. Enable it only if it starts working, via `SCRAPE_SOURCES=unstop,devpost,hackerearth,devfolio` or a `sources` list in the manual POST body.
+- cash of at least 1 lakh rupees (about 5,000 US dollars on worldwide sites)
+- a job, internship or interview as a prize
+- run by a big tech company
+- a paid trip abroad
 
-## Stack
+Place: online, Chennai, Bengaluru or Hyderabad. Further away only for 5 lakh or more, a career prize or paid travel. Everything else is hidden, not deleted ("Show everything found").
 
-Next.js 16.2 (App Router, TypeScript), Neon Postgres + Drizzle (neon-http), Auth.js v5, Tailwind v4, vitest.
+With `GROQ_API_KEY` set, an AI reads each shortlisted page once a day. A claim counts only when the sentence it quotes is really on the page. Very large prizes from unknown organisers stay "not verified" until then.
 
-## Setup
+## Sites checked
 
-1. Create a Neon project (`neon init` or the Neon console). Make a separate Neon branch for tests.
-2. Copy `.env.example` to `.env.local` and fill in the values (never commit it). `DATABASE_URL_UNPOOLED` (direct, non-pooled connection string) is required: `db:migrate` reads only that.
-3. `npm ci`
-4. `npm run db:migrate`
-5. `npm run dev`
+Unstop, Devfolio, Devpost, HackerEarth, MLH, Hack Club, Meetup and Luma (tech events), plus a hand-kept watchlist of big programmes in `lib/watchlist/data.ts`. Only public pages and feeds are read, with an honest user agent and no logins. A site that fails keeps its last known entries and shows as failed in Settings.
 
-Integration tests (`*.int.test.ts`) need `TEST_DATABASE_URL` pointing at a separate Neon branch, never production. They are skipped when it is unset.
+## Pages
 
-## Commands
+| Page | What it does |
+|---|---|
+| `/today` | Phone home: next dates, builds, what to apply to |
+| `/` | The board |
+| `/h/[id]` | One hackathon: dates, notes, links, similar past winners |
+| `/tracker` | My list, by stage; add one yourself |
+| `/builds` | Progress of Claude Code projects |
+| `/winners` | 3,177 past winners, and matching against your problem statement |
+| `/inbox`, `/settings` | Notifications, reminder times, keys, site status |
+
+## Run it
+
+```
+npm ci
+docker run -d --name hackhub-dev-pg -p 127.0.0.1:55433:5432 -e POSTGRES_PASSWORD=dev postgres:16-alpine
+npm run dev:local
+```
+
+`dev:local` uses a database on this computer and never touches Neon. `npm run dev` uses whatever `.env.local` points to, which may be production.
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Dev server |
-| `npm run build` / `npm start` | Production build / serve |
-| `npm test` | vitest run |
-| `npm run lint` | ESLint |
-| `npm run db:generate` | Generate a Drizzle migration from schema changes |
-| `npm run db:migrate` | Apply migrations (uses `DATABASE_URL_UNPOOLED` only, see `drizzle.config.ts`) |
-| `npm run capture-fixtures` | Refresh scraper HTML/JSON fixtures |
+| `npm test` | Full suite on the local Postgres |
+| `npm run test:neon` | Same suite on the Neon test branch |
+| `npm run lint`, `npm run build` | Checks |
+| `npm run db:migrate` | Applies migrations to `DATABASE_URL_UNPOOLED` |
+| `npm run db:seed-vault -- --prod` | Loads past winners |
 
-## Cron and health
+## Daily and hourly jobs
 
-- `vercel.json` schedules a daily run at 00:30 UTC (06:00 IST): `GET /api/cron/scrape` with `Authorization: Bearer $CRON_SECRET`.
-- Manual run: `POST /api/cron/scrape` with the same header and an optional JSON body `{ "sources": ["devpost"] }`.
-- `GET /api/health` returns 200 when healthy, 503 otherwise, with reason codes: `never_ran`, `last_run_failed`, `stale` (no successful run in over 26h), `db_unreachable`.
-- Phase 1 will move to Vercel Schedules for an hourly tick.
+| Job | When | Started by |
+|---|---|---|
+| `/api/cron/scrape` | 06:00 IST | Vercel |
+| `/api/cron/review` | 08:00 IST: AI check, then "new and worth it" notification | Vercel |
+| `/api/cron/tick` | hourly: reminders and date changes | GitHub Actions (`.github/workflows/tick.yml`) |
 
-## API (phase 0)
+All need `Authorization: Bearer $CRON_SECRET`. `/api/health` answers 503 when one is late or failed.
 
-`/api/listings` (and legacy `/api/hackathons`), pipeline API under `/api/me/*`, SSRF-safe `/api/hackathons/fetch-url`.
+## Claude Code progress
 
-## Roadmap
+`scripts/hub-report.mjs` reads a project's `STATUS.md` (sections Goal, Done, In progress, Next, Blockers) and sends it to `/api/me/builds/report`. Percent is finished items out of all items, or a `Progress: 60%` line if there is one. A `Hackathon: https://...` line links it to a hackathon on your list.
 
-Spec and plan: `docs/superpowers/specs/2026-12-07-backend-neon-drizzle-design.md`, `docs/superpowers/plans/`. Phases: 0 backend base, 1 rounds and reminders, 2 change alerts, 3 past winners, 4 AI analysis, 5 UI redesign, 6 tech events.
+1. Settings, Claude Code, Create key. Save the text it shows as `.hackhub.json` in your user folder.
+2. `node scripts/hub-report.mjs <project folder>` sends one now; `--dry` only prints.
+3. To send after every Claude Code reply, add a Stop hook that runs it with `--hook`.
 
-Deployment steps: `docs/ops/deploy-checklist.md`.
+Deploying: `docs/ops/deploy-checklist.md`. Design: `docs/superpowers/specs/2026-12-23-value-first-design.md`.

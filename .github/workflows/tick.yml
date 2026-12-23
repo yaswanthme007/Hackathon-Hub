@@ -1,0 +1,26 @@
+# Hourly: sends due reminders. Vercel's free plan only runs daily jobs, so GitHub calls the app instead.
+# Needs two repository secrets: APP_URL (https://your-app.vercel.app) and CRON_SECRET (same value as in Vercel).
+name: Hourly reminders
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: tick
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send due reminders
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --max-time 90 \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/tick"
+      - name: Check the daily jobs
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: curl --fail-with-body --silent --show-error --max-time 60 "$APP_URL/api/health"
