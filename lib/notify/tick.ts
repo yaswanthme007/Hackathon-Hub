@@ -23,7 +23,7 @@ const ACTIVE_STAGES = ['saved', 'applied', 'shortlisted'] as const;
 
 export type TickResult = { queued: number; sent: number; failed: number; skipped: number };
 
-function toPrefs(row: typeof notificationPrefs.$inferSelect | undefined): Prefs {
+export function toPrefs(row: typeof notificationPrefs.$inferSelect | undefined): Prefs {
   if (!row) return DEFAULT_PREFS;
   return {
     tz: row.tz,
@@ -238,6 +238,11 @@ async function deliver(db: Db, ids: string[], senders: Senders, now: Date): Prom
   return result;
 }
 
+/** Sends everything that is due. Build updates call this directly so they do not wait for the hourly tick. */
+export async function flushDue(db: Db, senders: Senders, now = new Date()): Promise<Omit<TickResult, 'queued'>> {
+  return deliver(db, await claim(db, now), senders, now);
+}
+
 export async function runTick(deps: { db?: Db; senders?: Senders; now?: Date } = {}): Promise<TickResult> {
   const db = deps.db ?? defaultDb;
   const senders = deps.senders ?? nullSenders;
@@ -248,10 +253,9 @@ export async function runTick(deps: { db?: Db; senders?: Senders; now?: Date } =
     const lastTickAt = hb[0]?.lastOkAt ?? null;
 
     let queued = await queueReminders(db, now, lastTickAt);
-    queued += await queueChangeAlerts(db, lastTickAt ?? new Date(now.getTime() - WINDOW_MS));
+    queued += await queueChangeAlerts(db, lastTickAt ?? new Date(now.getTime() - WINDOW_MS), now);
 
-    const ids = await claim(db, now);
-    const r = await deliver(db, ids, senders, now);
+    const r = await flushDue(db, senders, now);
     await beat('tick', { ok: true, durationMs: Date.now() - started }, db, now);
     return { queued, ...r };
   } catch (e) {

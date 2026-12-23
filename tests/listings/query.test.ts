@@ -4,7 +4,7 @@ import { listListingsQuerySchema } from '@/lib/listings/query';
 describe('listListingsQuerySchema', () => {
   it('applies defaults', () => {
     expect(listListingsQuerySchema.parse({})).toEqual({
-      mode: 'all', sort: 'newest', deadline: 'all', page: 1, kind: 'hackathon',
+      mode: 'all', sort: 'value', show: 'worth', deadline: 'all', page: 1, kind: 'hackathon',
     });
   });
   it('trims search and coerces page', () => {

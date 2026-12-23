@@ -12,7 +12,7 @@ const unsafe =
 
 const P = 't7q-';
 const DAY = 86_400_000;
-const q = (o: Record<string, unknown> = {}) => listListingsQuerySchema.parse(o);
+const q = (o: Record<string, unknown> = {}) => listListingsQuerySchema.parse({ show: 'all', ...o });
 
 describe.skipIf(!url)('listListings (test branch)', () => {
   if (unsafe) throw new Error('TEST_DATABASE_URL equals a production URL; refusing to run');
@@ -29,7 +29,7 @@ describe.skipIf(!url)('listListings (test branch)', () => {
 
   const titles = async (o: Record<string, unknown>, uid: string | null = null) => {
     const r = await listListings(q({ ...o }), uid, db);
-    return r.items.filter((i) => i.externalId.startsWith(P)).map((i) => i.title);
+    return r.items.filter((i) => i.url.startsWith('https://x/')).map((i) => i.title);
   };
 
   async function clean() {
@@ -90,6 +90,23 @@ describe.skipIf(!url)('listListings (test branch)', () => {
     expect(await titles({}, null)).not.toContain('Own Manual');
     expect(await titles({}, userA)).toContain('Own Manual');
     expect(await titles({}, userA)).not.toContain('Other Manual');
+  });
+
+  it('by default shows only open, valuable, non-duplicate listings, best first', async () => {
+    const worth = (o = {}) => titles({ show: 'worth', ...o });
+    const [keep] = await db.insert(listings).values([
+      row('v1', { title: 'Top Cash', valueTier: 'top', valueScore: 80, valueReasons: [{ kind: 'cash', label: 'x' }], mode: 'offline', city: 'Bangalore' }),
+      row('v2', { title: 'Good Job', valueTier: 'good', valueScore: 40, valueReasons: [{ kind: 'career', label: 'x' }], mode: 'online' }),
+      row('v3', { title: 'Closed Cash', valueTier: 'top', valueScore: 90, registrationDeadline: d(-DAY), endsAt: d(DAY) }),
+    ]).returning({ id: listings.id });
+    await db.insert(listings).values(row('v4', { title: 'Copy Of Top', valueTier: 'top', valueScore: 80, dupOf: keep.id }));
+    expect(await worth()).toEqual(['Top Cash', 'Good Job']);
+    expect(await worth({ reason: 'career' })).toEqual(['Good Job']);
+    expect(await worth({ place: 'bengaluru' })).toEqual(['Top Cash']);
+    expect(await worth({ place: 'online' })).toEqual(['Good Job']);
+    const r = await listListings(q({ show: 'worth' }), null, db);
+    expect(r.items[0]).not.toHaveProperty('detail');
+    expect(r.items[0]).not.toHaveProperty('createdBy');
   });
 
   it('tag filter and pagination metadata', async () => {

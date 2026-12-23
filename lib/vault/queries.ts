@@ -2,7 +2,9 @@ import { and, asc, desc, eq, getTableColumns, gt, isNull, ne, or, sql, count, ty
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { listings, matchRequests, milestones, pastProjects, psMatches, userListings } from '@/lib/db/schema';
-import { isUuid } from '@/lib/pipeline/schemas';
+import { listingCols } from '@/lib/listings/columns';
+import type { Stage } from '@/lib/pipeline/queries';
+import { isUuid, type ChatLink } from '@/lib/pipeline/schemas';
 import { listMilestones } from '@/lib/milestones/queries';
 import type { Match, PastProjectRow } from '@/lib/vault/match';
 
@@ -48,38 +50,10 @@ export const matchCards = (ms: Match[]) => ms.map((m) => toCard(m.project, Math.
 const visibleTo = (userId: string | null): SQL =>
   userId ? or(ne(listings.source, 'manual'), eq(listings.createdBy, userId))! : ne(listings.source, 'manual');
 
-// explicit columns: no search / contentHash / matchedHash / createdBy
-const publicListingCols = {
-  id: listings.id,
-  kind: listings.kind,
-  source: listings.source,
-  url: listings.url,
-  title: listings.title,
-  description: listings.description,
-  imageUrl: listings.imageUrl,
-  organizer: listings.organizer,
-  prizeText: listings.prizeText,
-  prizeUsd: listings.prizeUsd,
-  tags: listings.tags,
-  domains: listings.domains,
-  mode: listings.mode,
-  location: listings.location,
-  city: listings.city,
-  country: listings.country,
-  timezone: listings.timezone,
-  participants: listings.participants,
-  registrationDeadline: listings.registrationDeadline,
-  startsAt: listings.startsAt,
-  endsAt: listings.endsAt,
-  winnersAnnounced: listings.winnersAnnounced,
-  firstSeenAt: listings.firstSeenAt,
-  lastSeenAt: listings.lastSeenAt,
-  updatedAt: listings.updatedAt,
-};
 
 export async function getListingDetail(userId: string | null, id: string) {
   if (!isUuid(id)) return null;
-  const [listing] = await db.select(publicListingCols).from(listings).where(and(eq(listings.id, id), visibleTo(userId))).limit(1);
+  const [listing] = await db.select({ ...listingCols, detail: listings.detail }).from(listings).where(and(eq(listings.id, id), visibleTo(userId))).limit(1);
   if (!listing) return null;
   let ms;
   if (userId) ms = await listMilestones(userId, id);
@@ -90,11 +64,11 @@ export async function getListingDetail(userId: string | null, id: string) {
       isEstimated: m.isEstimated, origin: m.origin, shared: true, done: false,
     }));
   }
-  let tracked: { stage: string } | null = null;
+  let tracked: { stage: Stage; notes: string | null; chatLinks: ChatLink[]; muted: boolean } | null = null;
   if (userId) {
-    const [t] = await db.select({ stage: userListings.stage }).from(userListings)
+    const [t] = await db.select({ stage: userListings.stage, notes: userListings.notes, chatLinks: userListings.chatLinks, muted: userListings.muted }).from(userListings)
       .where(and(eq(userListings.userId, userId), eq(userListings.listingId, id))).limit(1);
-    tracked = t ?? null;
+    tracked = t ? { ...t, chatLinks: (t.chatLinks ?? []) as ChatLink[] } : null;
   }
   return { listing, milestones: ms ?? [], tracked };
 }

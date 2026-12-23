@@ -21,6 +21,7 @@ export const chatLinkSchema = z.object({
   label: z.string().max(80),
   platform: z.enum(['chatgpt', 'claude', 'other']),
 });
+export type ChatLink = z.infer<typeof chatLinkSchema>;
 export const chatLinksSchema = z.array(chatLinkSchema).max(20);
 
 export const pipelinePatchSchema = z

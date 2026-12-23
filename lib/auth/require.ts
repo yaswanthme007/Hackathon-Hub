@@ -7,7 +7,7 @@ export async function requireUserId(): Promise<string | null> {
   return session?.user?.id ?? null;
 }
 
-/** Session OR `Authorization: Bearer hh_…` (nofi). Only read routes should opt in. */
+/** Session OR `Authorization: Bearer hh_…` (nofi). Read routes and the build report opt in. */
 export async function requireUserIdOrToken(req: Request): Promise<string | null> {
   const token = bearerToken(req);
   if (token) return verifyToken(token);

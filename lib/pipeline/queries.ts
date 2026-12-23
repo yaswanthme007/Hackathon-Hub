@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { listings, userListings, type Listing } from '@/lib/db/schema';
+import { listings, milestones, userListings, userMilestoneDone } from '@/lib/db/schema';
+import { listingCols, type ListingView } from '@/lib/listings/columns';
 import { normalizeUrl } from '@/lib/listings/normalize';
-import type { ChatLink } from '@/types';
-import { isUuid, STAGES, type ManualListingInput, type ManualListingPatch, type PipelinePatch } from './schemas';
+import { isUuid, STAGES, type ChatLink, type ManualListingInput, type ManualListingPatch, type PipelinePatch } from './schemas';
 
 export type Stage = (typeof STAGES)[number];
 export type Result = 'ok' | 'not_found';
 
 export type PipelineResponse = {
   items: Array<{
-    listing: Listing;
+    listing: ListingView;
+    /** The next date still ahead, from the organiser or added by hand. */
+    next: { name: string; dueAt: string } | null;
     stage: Stage;
     notes: string | null;
     chatLinks: ChatLink[];
@@ -23,17 +25,27 @@ export type PipelineResponse = {
 
 export async function getPipeline(userId: string): Promise<PipelineResponse> {
   const rows = await db
-    .select({ listing: listings, ul: userListings })
+    .select({ listing: listingCols, ul: userListings })
     .from(userListings)
     .innerJoin(listings, eq(listings.id, userListings.listingId))
     .where(eq(userListings.userId, userId))
     .orderBy(desc(userListings.createdAt));
+  const ids = rows.map((r) => r.listing.id);
+  const upcoming = ids.length
+    ? await db.selectDistinctOn([milestones.listingId], { listingId: milestones.listingId, name: milestones.name, dueAt: milestones.dueAt })
+        .from(milestones)
+        .leftJoin(userMilestoneDone, and(eq(userMilestoneDone.milestoneId, milestones.id), eq(userMilestoneDone.userId, userId)))
+        .where(and(inArray(milestones.listingId, ids), gt(milestones.dueAt, sql`now()`), isNull(userMilestoneDone.doneAt), or(isNull(milestones.userId), eq(milestones.userId, userId))))
+        .orderBy(milestones.listingId, milestones.dueAt)
+    : [];
+  const nextOf = new Map(upcoming.map((m) => [m.listingId, { name: m.name, dueAt: m.dueAt.toISOString() }]));
   const stats = { saved: 0, applied: 0, shortlisted: 0, accepted: 0, rejected: 0, total: 0 };
   const items = rows.map(({ listing, ul }) => {
     stats[ul.stage] += 1;
     stats.total += 1;
     return {
       listing,
+      next: nextOf.get(listing.id) ?? null,
       stage: ul.stage,
       notes: ul.notes,
       chatLinks: (ul.chatLinks ?? []) as ChatLink[],
@@ -167,4 +179,9 @@ export async function deleteManualListing(userId: string, id: string): Promise<R
     .where(and(eq(listings.id, id), eq(listings.source, 'manual'), eq(listings.createdBy, userId)))
     .returning({ id: listings.id });
   return rows.length ? 'ok' : 'not_found';
+}
+
+export async function getStages(userId: string): Promise<Map<string, Stage>> {
+  const rows = await db.select({ id: userListings.listingId, stage: userListings.stage }).from(userListings).where(eq(userListings.userId, userId));
+  return new Map(rows.map((r) => [r.id, r.stage]));
 }
